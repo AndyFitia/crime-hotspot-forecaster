@@ -1,14 +1,34 @@
-"""Health and readiness endpoints for Render & infrastructure monitoring."""
+"""Health, readiness, and memory telemetry endpoints for Render and ECS."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+import resource
+import sys
+from pathlib import Path
+
+from fastapi import APIRouter, HTTPException
 
 from crime_forecaster import __version__
 from crime_forecaster.api.registry import get_forecast_service
-from crime_forecaster.api.schemas import HealthResponse
+from crime_forecaster.api.schemas import HealthResponse, ReadinessResponse
 
 router = APIRouter(tags=["health"])
+
+
+def _current_memory_rss_mb() -> float:
+    """Return current process resident set size (RSS) in MiB without extra dependencies."""
+    proc_status = Path("/proc/self/status")
+    if proc_status.exists():
+        for line in proc_status.read_text(encoding="utf-8").splitlines():
+            if line.startswith("VmRSS:"):
+                parts = line.split()
+                if len(parts) >= 2 and parts[1].isdigit():
+                    return round(int(parts[1]) / 1024.0, 2)
+
+    rss_raw = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    # macOS reports bytes; Linux reports KiB
+    divisor = (1024.0 * 1024.0) if sys.platform == "darwin" else 1024.0
+    return round(rss_raw / divisor, 2)
 
 
 @router.get("/health", response_model=HealthResponse)
@@ -18,4 +38,15 @@ def health() -> HealthResponse:
         status="ok",
         version=__version__,
         loaded_cities=[c.city for c in service.list_cities()],
+        active_bundles=service.loaded_bundle_names(),
+        memory_rss_mb=_current_memory_rss_mb(),
     )
+
+
+@router.get("/ready", response_model=ReadinessResponse)
+def readiness() -> ReadinessResponse:
+    service = get_forecast_service()
+    cities = service.list_cities()
+    if not cities:
+        raise HTTPException(status_code=503, detail="No enabled city configurations found.")
+    return ReadinessResponse(ready=True, configured_cities=len(cities))

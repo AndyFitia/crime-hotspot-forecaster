@@ -16,6 +16,16 @@ def test_health_endpoint_returns_ok_and_latency_header() -> None:
     body = resp.json()
     assert body["status"] == "ok"
     assert "chicago" in body["loaded_cities"]
+    assert isinstance(body["active_bundles"], list)
+    assert body["memory_rss_mb"] > 0.0
+
+
+def test_readiness_endpoint_returns_ready() -> None:
+    resp = client.get("/ready")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["ready"] is True
+    assert body["configured_cities"] >= 5
 
 
 def test_cities_endpoint_returns_all_five_locations() -> None:

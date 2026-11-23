@@ -71,6 +71,9 @@ class ForecastService:
     def list_cities(self) -> list[CityConfig]:
         return list(load_city_configs(self.settings.configs_dir).values())
 
+    def loaded_bundle_names(self) -> list[str]:
+        return sorted(self._bundles.keys())
+
     def has_trained_artifact(self, city: str) -> bool:
         return (self.settings.artifacts_dir / "models" / city / "model.pkl").exists()
 

@@ -4,11 +4,14 @@ services:
     runtime: docker
     plan: free
     region: frankfurt
+    autoDeploy: false
     healthCheckPath: /health
     envVars:
       - key: APP_ENV
         value: production
       - key: LOG_LEVEL
         value: INFO
+      - key: MLFLOW_TRACKING_URI
+        value: https://dagshub.com/panininburger1/crime-hotspot-forecaster.mlflow
       - key: CORS_ORIGINS
-        value: https://your-frontend-url.vercel.app,http://localhost:5173
+        value: http://localhost:5173,http://127.0.0.1:5173
