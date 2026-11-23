@@ -1,0 +1,28 @@
+stages:
+  ingest_chicago:
+    cmd: uv run crime-ingest --city chicago --start ${ingest.start_date} --end ${ingest.end_date}
+    deps:
+      - src/crime_forecaster/data/base.py
+      - src/crime_forecaster/data/adapters/socrata.py
+      - configs/cities/chicago.yaml
+      - configs/maps/chicago_iucr.csv
+    params:
+      - ingest.start_date
+      - ingest.end_date
+    outs:
+      - data/processed/chicago.parquet
+
+  train_chicago:
+    cmd: uv run crime-train --city chicago --model ${train.model_name}
+    deps:
+      - data/processed/chicago.parquet
+      - src/crime_forecaster/features/builder.py
+      - src/crime_forecaster/modeling/train.py
+      - configs/pipeline.yaml
+    params:
+      - train.model_name
+    outs:
+      - artifacts/models/chicago/model.pkl
+    metrics:
+      - artifacts/models/chicago/metadata.json:
+          cache: false

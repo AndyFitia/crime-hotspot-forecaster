@@ -1,0 +1,66 @@
+"""Integration tests for FastAPI v1 endpoints (Stage 5 contract verification)."""
+
+from __future__ import annotations
+
+from fastapi.testclient import TestClient
+
+from crime_forecaster.api.main import app
+
+client = TestClient(app)
+
+
+def test_health_endpoint_returns_ok_and_latency_header() -> None:
+    resp = client.get("/health")
+    assert resp.status_code == 200
+    assert "x-process-time-ms" in resp.headers
+    body = resp.json()
+    assert body["status"] == "ok"
+    assert "chicago" in body["loaded_cities"]
+
+
+def test_cities_endpoint_returns_all_five_locations() -> None:
+    resp = client.get("/api/v1/cities")
+    assert resp.status_code == 200
+    keys = {c["city"] for c in resp.json()["cities"]}
+    assert {"chicago", "san_francisco", "uk_met", "toronto", "madagascar"}.issubset(keys)
+
+
+def test_forecast_and_hotspots_for_chicago() -> None:
+    fc_resp = client.get("/api/v1/forecast", params={"city": "chicago"})
+    assert fc_resp.status_code == 200
+    fc = fc_resp.json()
+    assert fc["city"] == "chicago"
+    assert len(fc["forecasts"]) > 0
+    first = fc["forecasts"][0]
+    assert first["lower_bound"] <= first["predicted_count"] <= first["upper_bound"]
+
+    hs_resp = client.get("/api/v1/hotspots", params={"city": "chicago", "top": 5})
+    assert hs_resp.status_code == 200
+    assert len(hs_resp.json()["hotspots"]) == 5
+
+
+def test_explain_endpoint_includes_icai_2026_trust_score() -> None:
+    resp = client.get(
+        "/api/v1/explain",
+        params={"city": "chicago", "area_id": "1", "crime_family": "property"},
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert len(body["contributions"]) > 0
+    audit = body["audit"]
+    assert 0.0 <= audit["robustness"] <= 1.0
+    assert 0.0 <= audit["fidelity"] <= 1.0
+    assert 0.0 <= audit["trust_score"] <= 1.0
+
+
+def test_monitoring_endpoint_returns_drift_status() -> None:
+    resp = client.get("/api/v1/monitoring/chicago")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["status"]["city"] == "chicago"
+    assert 0.0 <= body["status"]["drifted_feature_share"] <= 1.0
+
+
+def test_unknown_city_returns_404() -> None:
+    resp = client.get("/api/v1/forecast", params={"city": "nonexistent_city"})
+    assert resp.status_code == 404

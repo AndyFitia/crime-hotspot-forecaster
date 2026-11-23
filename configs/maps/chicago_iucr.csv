@@ -1,0 +1,26 @@
+raw_category,crime_family
+HOMICIDE,violent
+BATTERY,violent
+ASSAULT,violent
+ROBBERY,violent
+CRIMINAL SEXUAL ASSAULT,violent
+OFFENSE INVOLVING CHILDREN,violent
+THEFT,property
+BURGLARY,property
+CRIMINAL DAMAGE,property
+DECEPTIVE PRACTICE,property
+ARSON,property
+MOTOR VEHICLE THEFT,vehicle
+NARCOTICS,drugs
+OTHER NARCOTIC VIOLATION,drugs
+WEAPONS VIOLATION,public_order
+PUBLIC PEACE VIOLATION,public_order
+CRIMINAL TRESPASS,public_order
+INTERFERENCE WITH PUBLIC OFFICER,public_order
+LIQUOR LAW VIOLATION,public_order
+PROSTITUTION,public_order
+GAMBLING,public_order
+STALKING,violent
+INTIMIDATION,violent
+KIDNAPPING,violent
+OTHER OFFENSE,public_order

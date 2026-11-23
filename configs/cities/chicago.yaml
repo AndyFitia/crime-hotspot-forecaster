@@ -1,0 +1,24 @@
+city: chicago
+display_name: Chicago, USA
+country_code: US
+adapter: socrata
+source_url: https://data.cityofchicago.org/resource/ijzp-q8t2.json
+area_unit: Community Area
+area_field: community_area
+date_field: date
+category_field: primary_type
+time_step: week
+reporting_lag_days: 7
+chunk_strategy: quarterly
+category_map: configs/maps/chicago_iucr.csv
+center_lat: 41.8781
+center_lon: -87.6298
+default_zoom: 11
+target_scope: reported_crime
+ethical_caveat: >
+  Forecasts reflect reported crime incidents only, not true crime incidence.
+  Areas with heavier police presence generate more reports; under-reporting
+  varies across communities. Area-level counts only, never individual predictions.
+benchmark_baseline_mae: 7.89
+benchmark_top10_hit_rate: 0.88
+enabled: true

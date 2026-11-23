@@ -1,0 +1,16 @@
+raw_category,crime_family
+Assault,violent
+Homicide,violent
+Robbery,violent
+Offences Against The Family And Children,violent
+Larceny Theft,property
+Burglary,property
+Malicious Mischief,property
+Fraud,property
+Arson,property
+Motor Vehicle Theft,vehicle
+Drug Offense,drugs
+Drug Violation,drugs
+Weapons Offense,public_order
+Disorderly Conduct,public_order
+Other Miscellaneous,public_order

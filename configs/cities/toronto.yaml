@@ -1,0 +1,21 @@
+city: toronto
+display_name: Toronto, Canada
+country_code: CA
+adapter: toronto
+source_url: https://services.arcgis.com/S9th0jAJ7bqgIRjw/arcgis/rest/services/Major_Crime_Indicators_Open_Data/FeatureServer/0/query
+area_unit: Neighbourhood (158)
+area_field: HOOD_158
+date_field: OCC_DATE
+category_field: MCI_CATEGORY
+time_step: week
+reporting_lag_days: 90
+chunk_strategy: quarterly
+category_map: configs/maps/toronto_mci.csv
+center_lat: 43.6532
+center_lon: -79.3832
+default_zoom: 11
+target_scope: reported_crime
+ethical_caveat: >
+  Major Crime Indicators open dataset refreshed quarterly; excludes sexual assaults.
+  Reflects reported incidents only.
+enabled: true

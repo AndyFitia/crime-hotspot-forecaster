@@ -1,0 +1,23 @@
+city: madagascar
+display_name: Madagascar (ACLED Unrest & Violence)
+country_code: MG
+adapter: acled
+source_url: https://api.acleddata.com/acled/read
+area_unit: Region (Admin1)
+area_field: admin1
+date_field: event_date
+category_field: event_type
+time_step: month
+reporting_lag_days: 14
+chunk_strategy: yearly
+category_map: configs/maps/madagascar_acled.csv
+center_lat: -18.8792
+center_lon: 47.5079
+default_zoom: 6
+target_scope: unrest_and_political_violence
+ethical_caveat: >
+  IMPORTANT: This deployment tracks regional political violence, riots, and protests
+  from ACLED, not everyday street crime (e.g., theft). Built from news and partner reports,
+  so remote Malagasy regions may be under-counted. Displays regional unrest trends only,
+  never a neighbourhood "danger map".
+enabled: true

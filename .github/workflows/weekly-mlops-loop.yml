@@ -1,0 +1,31 @@
+name: Weekly MLOps Loop (Stage 9 -> Stage 1)
+
+on:
+  schedule:
+    # Every Monday at 06:00 UTC (accounts for Chicago's 7-day reporting lag)
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      city:
+        description: "City key to refresh and monitor"
+        required: true
+        default: "chicago"
+
+jobs:
+  monitor-and-retrain:
+    name: Ingest -> Evaluate Drift -> Conditional Retrain
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+
+      - name: Sync dependencies
+        run: uv sync --extra dev
+
+      - name: Run synthetic smoke check (replace with live DVC pull + ingest in Phase 2)
+        run: |
+          CITY="${{ github.event.inputs.city || 'chicago' }}"
+          uv run crime-ingest --city "$CITY" --synthetic
+          uv run crime-train --city "$CITY" --model hist_gradient_boosting_poisson

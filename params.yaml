@@ -1,0 +1,6 @@
+ingest:
+  start_date: "2024-01-01"
+  end_date: "2026-09-20"
+
+train:
+  model_name: "hist_gradient_boosting_poisson"

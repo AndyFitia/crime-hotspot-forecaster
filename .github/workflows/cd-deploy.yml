@@ -1,0 +1,27 @@
+name: CD Build and Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  docker-build-and-deploy:
+    name: Build Container & Trigger Render Deploy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build production Docker image
+        run: docker build -t crime-hotspot-forecaster:${{ github.sha }} .
+
+      - name: Smoke test container /health endpoint
+        run: |
+          docker run -d --name api-smoke -p 8000:8000 crime-hotspot-forecaster:${{ github.sha }}
+          sleep 5
+          curl -f http://127.0.0.1:8000/health
+          docker stop api-smoke && docker rm api-smoke
+
+      - name: Trigger Render Deploy Hook (when configured)
+        if: ${{ secrets.RENDER_DEPLOY_HOOK_URL != '' }}
+        run: curl -fsSL -X POST "${{ secrets.RENDER_DEPLOY_HOOK_URL }}"

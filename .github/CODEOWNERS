@@ -1,0 +1,28 @@
+# Replace placeholder handles with each teammate's GitHub username.
+
+# Member 1: Data ingestion, adapters, schema validation, DVC
+/src/crime_forecaster/data/        @member-1-data
+/configs/cities/                   @member-1-data
+/configs/maps/                     @member-1-data
+/dvc.yaml                          @member-1-data
+
+# Member 2: Features, baselines, training, MLflow, portability experiments
+/src/crime_forecaster/features/    @member-2-ml
+/src/crime_forecaster/modeling/    @member-2-ml
+/configs/pipeline.yaml             @member-2-ml @member-4-platform
+
+# Member 3: XAI auditing and Stage 9 monitoring
+/src/crime_forecaster/xai/         @member-3-xai-monitoring
+/src/crime_forecaster/monitoring/  @member-3-xai-monitoring
+
+# Member 4: Core contracts, FastAPI serving, Docker, CI/CD, deployment
+/src/crime_forecaster/core/        @member-4-platform
+/src/crime_forecaster/api/         @member-4-platform
+/.github/                          @member-4-platform
+/Dockerfile                        @member-4-platform
+/docker-compose.yml                @member-4-platform
+/render.yaml                       @member-4-platform
+/pyproject.toml                    @member-4-platform
+
+# Member 5: Frontend web map and dashboard
+/frontend/                         @member-5-frontend

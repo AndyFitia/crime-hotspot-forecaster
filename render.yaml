@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: crime-hotspot-forecaster-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: INFO
+      - key: CORS_ORIGINS
+        value: https://your-frontend-url.vercel.app,http://localhost:5173

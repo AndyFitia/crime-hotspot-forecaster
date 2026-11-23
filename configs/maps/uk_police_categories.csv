@@ -1,0 +1,15 @@
+raw_category,crime_family
+violent-crime,violent
+robbery,violent
+burglary,property
+shoplifting,property
+other-theft,property
+criminal-damage-arson,property
+bicycle-theft,property
+theft-from-the-person,property
+vehicle-crime,vehicle
+drugs,drugs
+anti-social-behaviour,public_order
+public-order,public_order
+possession-of-weapons,public_order
+other-crime,public_order

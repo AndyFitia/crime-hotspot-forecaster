@@ -1,0 +1,21 @@
+city: uk_met
+display_name: London (Metropolitan Police), UK
+country_code: GB
+adapter: uk_police
+source_url: https://data.police.uk/api
+area_unit: Police Neighbourhood
+area_field: location.street.name
+date_field: month
+category_field: category
+time_step: month
+reporting_lag_days: 30
+chunk_strategy: monthly
+category_map: configs/maps/uk_police_categories.csv
+center_lat: 51.5072
+center_lon: -0.1276
+default_zoom: 10
+target_scope: reported_crime
+ethical_caveat: >
+  Monthly street-level reported crime from police.uk (rolling 36-month window).
+  Coarser temporal resolution requires simpler models than weekly Chicago data.
+enabled: true

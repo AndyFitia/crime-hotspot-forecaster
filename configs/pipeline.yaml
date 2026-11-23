@@ -1,0 +1,37 @@
+# Global MLOps, Modeling, XAI Audit (ICAI 2026), and Monitoring Configuration
+pipeline:
+  random_seed: 42
+  default_city: chicago
+
+temporal_split:
+  train_end: "2024-12-31"
+  val_end: "2025-12-31"
+
+features:
+  weekly_lags: [1, 2, 4, 52]
+  weekly_rolling_windows: [4, 12]
+  monthly_lags: [1, 2, 3, 12]
+  monthly_rolling_windows: [3, 6]
+
+modeling:
+  primary_metric: mae
+  secondary_metrics: [poisson_deviance, top10_hit_rate]
+  candidates:
+    - poisson_regression
+    - random_forest
+    - hist_gradient_boosting_poisson
+    - xgboost_poisson
+
+xai_audit:
+  # Directly implements Ralinirina et al. (ICAI 2026) Trust Certification Framework
+  perturbation_sigma: 0.1
+  n_perturbations: 30
+  ablation_k_fractions: [0.1, 0.25, 0.5, 0.75, 1.0]
+  alpha_robustness: 0.5
+  beta_fidelity: 0.5
+  min_certified_trust_score: 0.75
+
+monitoring:
+  mae_degradation_ratio_threshold: 1.15   # Retrain if live MAE exceeds baseline/val MAE by >15%
+  drift_share_threshold: 0.30             # Retrain if >=30% of features drift in Evidently
+  min_logged_periods_for_eval: 2

@@ -1,0 +1,21 @@
+city: san_francisco
+display_name: San Francisco, USA
+country_code: US
+adapter: socrata
+source_url: https://data.sfgov.org/resource/wg3w-h783.json
+area_unit: Analysis Neighborhood
+area_field: analysis_neighborhood
+date_field: incident_datetime
+category_field: incident_category
+time_step: week
+reporting_lag_days: 7
+chunk_strategy: quarterly
+category_map: configs/maps/san_francisco_categories.csv
+center_lat: 37.7749
+center_lon: -122.4194
+default_zoom: 12
+target_scope: reported_crime
+ethical_caveat: >
+  Forecasts reflect reported incident data mapped to nearby intersections.
+  Used as a transfer-learning validation city (retrained locally, never raw Chicago weights).
+enabled: true
