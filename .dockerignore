@@ -14,3 +14,4 @@ data/raw/
 tests/
 .env
 *.md
+!README.md
