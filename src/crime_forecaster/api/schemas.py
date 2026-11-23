@@ -21,6 +21,13 @@ class HealthResponse(BaseModel):
     status: Literal["ok", "degraded"]
     version: str
     loaded_cities: list[str]
+    active_bundles: list[str]
+    memory_rss_mb: float
+
+
+class ReadinessResponse(BaseModel):
+    ready: bool
+    configured_cities: int
 
 
 class CitySummary(BaseModel):
