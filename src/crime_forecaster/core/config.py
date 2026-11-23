@@ -14,7 +14,10 @@ from crime_forecaster.core.exceptions import CityNotFoundError
 
 
 def _default_project_root() -> Path:
-    """Resolve repository root cleanly regardless of current working directory."""
+    """Resolve repository root cleanly for both editable and installed packages."""
+    cwd = Path.cwd()
+    if (cwd / "configs").is_dir():
+        return cwd
     return Path(__file__).resolve().parents[3]
 
 

@@ -4,6 +4,8 @@ This document outlines the division of work across the 5 team members, phase gat
 
 ## 1. Roles & Ownership
 
+Initial roles cover Phase 1 so the baseline pipeline ships quickly without bottlenecks. Once Phase 1 is working end-to-end, teammates are free to rotate or swap tracks between phases so everyone gets hands-on experience across multiple stages of the pipeline.
+
 | Member | Role | Pipeline Stages | Codebase Scope | Main Defense Output |
 | :--- | :--- | :--- | :--- | :--- |
 | Member 1 | Data & Adapters | Stage 1 (Ingestion, Common Schema, DVC) | `src/.../data/`, `configs/cities/`, `configs/maps/`, `dvc.yaml` | Multi-city adapters (Chicago, SF, UK, Toronto, Madagascar ACLED), LA schema-drift guard, DVC snapshots |
