@@ -28,7 +28,7 @@ def _current_memory_rss_mb() -> float:
         import ctypes
         from ctypes import wintypes
 
-        class PROCESS_MEMORY_COUNTERS(ctypes.Structure):
+        class ProcessMemoryCounters(ctypes.Structure):
             _fields_ = [
                 ("cb", wintypes.DWORD),
                 ("PageFaultCount", wintypes.DWORD),
@@ -42,12 +42,10 @@ def _current_memory_rss_mb() -> float:
                 ("PeakPagefileUsage", ctypes.c_size_t),
             ]
 
-        counters = PROCESS_MEMORY_COUNTERS()
+        counters = ProcessMemoryCounters()
         counters.cb = ctypes.sizeof(counters)
         handle = ctypes.windll.kernel32.GetCurrentProcess()
-        if ctypes.windll.psapi.GetProcessMemoryInfo(
-            handle, ctypes.byref(counters), counters.cb
-        ):
+        if ctypes.windll.psapi.GetProcessMemoryInfo(handle, ctypes.byref(counters), counters.cb):
             return round(counters.WorkingSetSize / (1024.0 * 1024.0), 2)
         return 0.0
 
