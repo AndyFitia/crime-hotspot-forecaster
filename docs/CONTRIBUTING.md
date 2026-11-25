@@ -24,7 +24,7 @@
 DagsHub's free plan limits private repos to 2 collaborators, whereas public repos support unlimited collaborators with 20 GB DVC storage and hosted MLflow. Because our city crime datasets are open government data, we use a public DagsHub repo (keeping any license-restricted raw ACLED exports in a separate private remote if needed).
 
 ```bash
-# Initial remote configuration
+# Initial remote configuration - This is already done in the repo.
 dvc init
 dvc remote add -d origin https://dagshub.com/<org-or-user>/crime-hotspot-forecaster.dvc
 dvc remote modify origin --local auth basic
