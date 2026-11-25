@@ -12,6 +12,6 @@ services:
       - key: LOG_LEVEL
         value: INFO
       - key: MLFLOW_TRACKING_URI
-        value: https://dagshub.com/panininburger1/crime-hotspot-forecaster.mlflow
+        value: https://dagshub.com/andyfitia/crime-hotspot-forecaster.mlflow
       - key: CORS_ORIGINS
         value: http://localhost:5173,http://127.0.0.1:5173
