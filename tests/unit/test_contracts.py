@@ -26,6 +26,9 @@ def test_all_five_city_configs_load_and_have_category_maps() -> None:
         map_path = repo_root / cfg.category_map
         assert map_path.exists(), f"Missing category map for {city_key}: {map_path}"
         assert cfg.ethical_caveat.strip() != ""
+        if cfg.area_map:
+            area_map_path = repo_root / cfg.area_map
+            assert area_map_path.exists(), f"Missing area map for {city_key}: {area_map_path}"
 
 
 def test_unknown_city_raises_city_not_found() -> None:
@@ -84,3 +87,6 @@ def test_socrata_adapter_normalizes_chicago_raw_to_common_schema() -> None:
         (canonical["area_id"] == "8") & (canonical["crime_family"] == "property")
     ]
     assert int(area8_prop["incident_count"].iloc[0]) == 2
+    assert area8_prop["area_name"].iloc[0] == "Near North Side"
+    area25 = canonical[canonical["area_id"] == "25"]
+    assert area25["area_name"].iloc[0] == "Austin"

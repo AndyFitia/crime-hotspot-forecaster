@@ -96,6 +96,7 @@ class CityConfig(BaseModel):
     reporting_lag_days: int = Field(..., ge=0)
     chunk_strategy: Literal["quarterly", "monthly", "yearly"] = "quarterly"
     category_map: str
+    area_map: str | None = None
     center_lat: float
     center_lon: float
     default_zoom: int = 11

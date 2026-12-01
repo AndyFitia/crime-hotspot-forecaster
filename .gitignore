@@ -24,10 +24,14 @@ data/raw/*
 !data/raw/.gitkeep
 data/processed/*
 !data/processed/.gitkeep
+!data/processed/.gitignore
+!data/processed/*.dvc
 data/predictions/*
 !data/predictions/.gitkeep
-artifacts/models/*
-!artifacts/models/.gitkeep
+artifacts/models/**/*.pkl
+artifacts/models/**/*.joblib
+artifacts/models/**/*.pt
+artifacts/models/**/*.onnx
 artifacts/reports/*
 !artifacts/reports/.gitkeep
 mlruns/
