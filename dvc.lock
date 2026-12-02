@@ -21,8 +21,8 @@ stages:
       size: 8443
     - path: src/crime_forecaster/data/base.py
       hash: md5
-      md5: c2654096bcfa155904512d4443b8f772
-      size: 6301
+      md5: 8cc3361f0e4ca998f92cef27f1b90940
+      size: 6343
     params:
       params.yaml:
         ingest.end_date: '2026-09-20'
@@ -30,5 +30,5 @@ stages:
     outs:
     - path: data/processed/chicago.parquet
       hash: md5
-      md5: 536f2fa8e8943723ff659c2b05f0c5f6
-      size: 186344
+      md5: 781a1e9a652074e9a1cd7280b09576d1
+      size: 184263

@@ -141,7 +141,8 @@ class BaseCrimeAdapter(ABC):
         default_family = "protests" if self.config.city == "madagascar" else "public_order"
         work["crime_family"] = raw_cats.map(cat_map).fillna(default_family)
 
-        work = work.loc[(work["area_id"] != "") & (work["area_id"].str.lower() != "nan")]
+        invalid_areas = {"", "nan", "none", "null", "0"}
+        work = work.loc[~work["area_id"].str.lower().isin(invalid_areas)]
 
         grouped = (
             work.groupby(["area_id", "area_name", "period_start", "crime_family"], as_index=False)
