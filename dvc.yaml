@@ -6,6 +6,7 @@ stages:
       - src/crime_forecaster/data/adapters/socrata.py
       - configs/cities/chicago.yaml
       - configs/maps/chicago_iucr.csv
+      - configs/maps/chicago_areas.csv
     params:
       - ingest.start_date
       - ingest.end_date

@@ -77,6 +77,24 @@ class BaseCrimeAdapter(ABC):
             )
         )
 
+    def load_area_map(self, project_root: Path | None = None) -> dict[str, str]:
+        if not self.config.area_map:
+            return {}
+        root = project_root or Path(__file__).resolve().parents[3]
+        map_path = root / self.config.area_map
+        df = pd.read_csv(map_path)
+        if not {"area_id", "area_name"}.issubset(df.columns):
+            raise SchemaDriftError(
+                f"Area map {map_path} must contain 'area_id' and 'area_name' columns."
+            )
+        return dict(
+            zip(
+                df["area_id"].astype(str).str.strip(),
+                df["area_name"].astype(str).str.strip(),
+                strict=False,
+            )
+        )
+
     def normalize(self, raw_df: pd.DataFrame, project_root: Path | None = None) -> pd.DataFrame:
         """Transform raw source rows into the aggregated Common Schema table."""
         required = {self.config.area_field, self.config.date_field, self.config.category_field}
@@ -91,9 +109,16 @@ class BaseCrimeAdapter(ABC):
             return pd.DataFrame(columns=list(CANONICAL_COLUMNS))
 
         cat_map = self.load_category_map(project_root)
+        area_map = self.load_area_map(project_root)
+
         work = pd.DataFrame()
-        work["area_id"] = raw_df[self.config.area_field].astype(str).str.strip()
-        work["area_name"] = work["area_id"]
+        work["area_id"] = (
+            raw_df[self.config.area_field]
+            .astype(str)
+            .str.strip()
+            .str.replace(r"\.0$", "", regex=True)
+        )
+        work["area_name"] = work["area_id"].map(area_map).fillna(work["area_id"])
 
         parsed_dates = pd.to_datetime(raw_df[self.config.date_field], errors="coerce", utc=True)
         work = work.loc[parsed_dates.notna()].copy()
@@ -116,7 +141,8 @@ class BaseCrimeAdapter(ABC):
         default_family = "protests" if self.config.city == "madagascar" else "public_order"
         work["crime_family"] = raw_cats.map(cat_map).fillna(default_family)
 
-        work = work.loc[(work["area_id"] != "") & (work["area_id"].str.lower() != "nan")]
+        invalid_areas = {"", "nan", "none", "null", "0"}
+        work = work.loc[~work["area_id"].str.lower().isin(invalid_areas)]
 
         grouped = (
             work.groupby(["area_id", "area_name", "period_start", "crime_family"], as_index=False)

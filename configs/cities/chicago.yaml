@@ -11,6 +11,7 @@ time_step: week
 reporting_lag_days: 7
 chunk_strategy: quarterly
 category_map: configs/maps/chicago_iucr.csv
+area_map: configs/maps/chicago_areas.csv
 center_lat: 41.8781
 center_lon: -87.6298
 default_zoom: 11
