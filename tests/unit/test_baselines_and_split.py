@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from datetime import date
 from pathlib import Path
 
@@ -12,7 +13,7 @@ from crime_forecaster.core.exceptions import DataLeakageError
 from crime_forecaster.features.builder import build_features
 from crime_forecaster.modeling.metrics import evaluate_predictions
 from crime_forecaster.modeling.split import temporal_train_val_test_split
-from crime_forecaster.modeling.train import train_city_model
+from crime_forecaster.modeling.train import compute_data_hash, train_city_model
 
 
 def test_lag_features_are_strictly_causal(chicago_sample_df: pd.DataFrame) -> None:
@@ -56,12 +57,27 @@ def test_train_city_model_exports_model_pkl_and_metrics(
         canonical_df=chicago_sample_df,
         model_name="poisson_regression",
         output_dir=tmp_path,
+        data_hash="abc123",
     )
     assert (tmp_path / "model.pkl").exists()
     assert (tmp_path / "metadata.json").exists()
     assert meta["val_metrics"]["mae"] >= 0.0
     assert 0.0 <= meta["val_metrics"]["top10_hit_rate"] <= 1.0
-    assert "baseline_rolling_4_avg" in meta["baseline_val_metrics"]
+    expected_baselines = {
+        "baseline_last_period",
+        "baseline_rolling_4_avg",
+        "baseline_same_period_last_year",
+    }
+    assert set(meta["baseline_val_metrics"]) == expected_baselines
+    assert set(meta["baseline_test_metrics"]) == expected_baselines
+    assert meta["baseline_test_metrics"]["baseline_rolling_4_avg"]["area_period_mae"] >= 0.0
+    assert meta["dvc_data_hash"] == "abc123"
+
+
+def test_compute_data_hash_matches_plain_md5(tmp_path: Path) -> None:
+    data_file = tmp_path / "sample.parquet"
+    data_file.write_bytes(b"crime-hotspot")
+    assert compute_data_hash(data_file) == hashlib.md5(b"crime-hotspot").hexdigest()
 
 
 def test_evaluate_predictions_handles_zero_and_positive_counts() -> None:
