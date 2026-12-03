@@ -8,6 +8,7 @@ __pycache__
 frontend/
 docs/
 notebooks/
+scripts/
 mlruns/
 mlartifacts/
 data/raw/
