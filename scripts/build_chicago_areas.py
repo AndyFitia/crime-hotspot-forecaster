@@ -22,8 +22,8 @@ NAME_FIXES = {
 
 df = pd.DataFrame(rows)
 df["area_id"] = df["area_numbe"].astype(int)
-df["area_name"] = df["community"].str.strip().str.upper().map(
-    lambda n: NAME_FIXES.get(n, n.title())
+df["area_name"] = (
+    df["community"].str.strip().str.upper().map(lambda n: NAME_FIXES.get(n, n.title()))
 )
 
 df = df.sort_values("area_id")
