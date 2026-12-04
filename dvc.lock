@@ -32,3 +32,35 @@ stages:
       hash: md5
       md5: 781a1e9a652074e9a1cd7280b09576d1
       size: 184263
+  train_chicago:
+    cmd: uv run crime-train --city chicago --model 
+      hist_gradient_boosting_poisson
+    deps:
+    - path: configs/pipeline.yaml
+      hash: md5
+      md5: e0ac4c87991ea02c542149053027dbb1
+      size: 1089
+    - path: data/processed/chicago.parquet
+      hash: md5
+      md5: 781a1e9a652074e9a1cd7280b09576d1
+      size: 184263
+    - path: src/crime_forecaster/features/builder.py
+      hash: md5
+      md5: 20217ea0f7d85102f14d6653149185ec
+      size: 5765
+    - path: src/crime_forecaster/modeling/train.py
+      hash: md5
+      md5: e1e92ee92c2d0b8028ce7eff39bd0504
+      size: 11025
+    params:
+      params.yaml:
+        train.model_name: hist_gradient_boosting_poisson
+    outs:
+    - path: artifacts/models/chicago/metadata.json
+      hash: md5
+      md5: 23cc697e6868cf0e26f3a584bf0b79c3
+      size: 2234
+    - path: artifacts/models/chicago/model.pkl
+      hash: md5
+      md5: 52309d8d5075ee4d0f85e204c2b549b6
+      size: 576366

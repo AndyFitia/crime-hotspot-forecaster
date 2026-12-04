@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import logging
 from datetime import UTC, date, datetime
@@ -12,6 +13,7 @@ from typing import Any
 import joblib
 import numpy as np
 import pandas as pd
+from dotenv import load_dotenv
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
 from sklearn.linear_model import PoissonRegressor
@@ -19,6 +21,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 from crime_forecaster.core.config import get_city_config, get_settings, load_pipeline_config
+from crime_forecaster.core.logging import configure_logging
 from crime_forecaster.features.builder import (
     ALL_FEATURE_COLUMNS,
     CATEGORICAL_FEATURE_COLUMNS,
@@ -87,14 +90,29 @@ def build_model_pipeline(model_name: str, random_seed: int = 42) -> Pipeline:
     return Pipeline(steps=[("preprocessor", preprocessor), ("model", estimator)])
 
 
+def compute_data_hash(path: Path) -> str:
+    """MD5 of a data file: identical to the `md5` DVC records for it in dvc.lock."""
+    digest = hashlib.md5()  # content fingerprint (DVC-compatible), not security
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def _log_to_mlflow_if_available(
     city: str,
     run_name: str,
     params: dict[str, Any],
     metrics: dict[str, float],
     model_path: Path | None = None,
+    tags: dict[str, str] | None = None,
 ) -> None:
-    """Log run metadata to MLflow when installed & reachable; never crashes offline CI."""
+    """Log run metadata to MLflow when installed & reachable; never crashes offline CI.
+
+    The tracking server comes from the MLFLOW_TRACKING_URI / _USERNAME / _PASSWORD
+    environment variables (loaded from `.env` by the CLI); without them MLflow
+    writes to a local `mlruns/` folder.
+    """
     try:
         import mlflow
     except ImportError:
@@ -104,7 +122,7 @@ def _log_to_mlflow_if_available(
     try:
         mlflow.set_experiment(f"crime-forecaster-{city}")
         with mlflow.start_run(run_name=run_name):
-            mlflow.set_tags({"city": city, "run_name": run_name})
+            mlflow.set_tags({"city": city, "run_name": run_name, **(tags or {})})
             mlflow.log_params(params)
             mlflow.log_metrics(metrics)
             if model_path and model_path.exists():
@@ -118,9 +136,15 @@ def train_city_model(
     canonical_df: pd.DataFrame,
     model_name: str = "hist_gradient_boosting_poisson",
     output_dir: Path | None = None,
+    data_hash: str | None = None,
 ) -> dict[str, Any]:
-    """End-to-end training & evaluation for a single city; exports model.pkl + metadata.json."""
+    """End-to-end training & evaluation for a single city; exports model.pkl + metadata.json.
+
+    `data_hash` (the DVC md5 of the input Parquet) is tagged on every MLflow run as
+    `dvc_data_hash` so each model links back to the exact data snapshot.
+    """
     settings = get_settings()
+    run_tags = {"dvc_data_hash": data_hash} if data_hash else {}
     city_cfg = get_city_config(city)
     pipe_cfg = load_pipeline_config()
 
@@ -139,18 +163,33 @@ def train_city_model(
 
     splits = temporal_train_val_test_split(featured, train_end=train_end, val_end=val_end)
 
-    # 1. Evaluate all baselines on validation set first
+    # 1. Evaluate all baselines on validation AND test (test = the 7.89 benchmark period)
     baseline_metrics: dict[str, dict[str, float]] = {}
+    baseline_test_metrics: dict[str, dict[str, float]] = {}
     for b_name, baseline in get_standard_baselines().items():
         baseline.fit(splits.train[list(ALL_FEATURE_COLUMNS)], splits.train["incident_count"])
-        b_preds = baseline.predict(splits.val[list(ALL_FEATURE_COLUMNS)])
-        b_scores = evaluate_predictions(splits.val, b_preds)
-        baseline_metrics[b_name] = b_scores
+        b_val = evaluate_predictions(
+            splits.val, baseline.predict(splits.val[list(ALL_FEATURE_COLUMNS)])
+        )
+        b_test = evaluate_predictions(
+            splits.test, baseline.predict(splits.test[list(ALL_FEATURE_COLUMNS)])
+        )
+        baseline_metrics[b_name] = b_val
+        baseline_test_metrics[b_name] = b_test
         _log_to_mlflow_if_available(
             city=city,
             run_name=b_name,
-            params={"model_name": b_name, "is_baseline": True, "train_end": str(train_end)},
-            metrics={f"val_{k}": v for k, v in b_scores.items()},
+            params={
+                "model_name": b_name,
+                "is_baseline": True,
+                "train_end": train_end.isoformat(),
+                "val_end": val_end.isoformat(),
+            },
+            metrics={
+                **{f"val_{k}": v for k, v in b_val.items()},
+                **{f"test_{k}": v for k, v in b_test.items()},
+            },
+            tags=run_tags,
         )
 
     # 2. Train candidate model
@@ -180,6 +219,8 @@ def train_city_model(
         "val_metrics": val_metrics,
         "test_metrics": test_metrics,
         "baseline_val_metrics": baseline_metrics,
+        "baseline_test_metrics": baseline_test_metrics,
+        "dvc_data_hash": data_hash,
     }
     (artifact_dir / "metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
 
@@ -197,6 +238,7 @@ def train_city_model(
             **{f"test_{k}": v for k, v in test_metrics.items()},
         },
         model_path=model_path,
+        tags=run_tags,
     )
     logger.info(
         "[%s] Trained %s | val_mae=%.3f | test_mae=%.3f | saved=%s",
@@ -220,12 +262,21 @@ def main() -> None:
     parser.add_argument("--data", default=None, help="Optional input canonical Parquet path")
     args = parser.parse_args()
 
+    # Export .env (MLFLOW_TRACKING_URI/_USERNAME/_PASSWORD) to os.environ so MLflow
+    # logs to the shared DagsHub server; real environment variables take precedence.
+    load_dotenv(override=False)
     settings = get_settings()
+    configure_logging(settings.log_level)
     data_path = (
         Path(args.data) if args.data else (settings.data_dir / "processed" / f"{args.city}.parquet")
     )
     df = pd.read_parquet(data_path)
-    train_city_model(city=args.city, canonical_df=df, model_name=args.model)
+    train_city_model(
+        city=args.city,
+        canonical_df=df,
+        model_name=args.model,
+        data_hash=compute_data_hash(data_path),
+    )
 
 
 if __name__ == "__main__":
