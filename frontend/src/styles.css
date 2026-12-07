@@ -17,7 +17,12 @@
 
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    Segoe UI,
+    Roboto,
+    sans-serif;
   background: var(--bg);
   color: var(--text);
 }
@@ -258,4 +263,14 @@ select {
 
 .row-selected {
   background: rgba(56, 189, 248, 0.16);
+}
+
+.leaflet-container svg path.leaflet-interactive:focus {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.leaflet-container svg path.leaflet-interactive:focus-visible {
+  outline: none !important;
+  filter: drop-shadow(0 0 2px #ffffff) drop-shadow(0 0 3px #0f172a);
 }

@@ -39,7 +39,10 @@ export function App() {
   useEffect(() => {
     setError(null);
     setExplanation(null);
-    Promise.all([fetchForecast(selectedCityKey), fetchMonitoring(selectedCityKey)])
+    Promise.all([
+      fetchForecast(selectedCityKey),
+      fetchMonitoring(selectedCityKey),
+    ])
       .then(([fc, mon]) => {
         setForecast(fc);
         setMonitoring(mon);
@@ -67,7 +70,8 @@ export function App() {
         <div>
           <h1>Crime Hotspot Forecaster</h1>
           <p className="subtitle">
-            Country-Agnostic MLOps Pipeline · Evidently Monitoring · ICAI 2026 XAI Audit
+            Country-Agnostic MLOps Pipeline · Evidently Monitoring · ICAI 2026
+            XAI Audit
           </p>
         </div>
 
@@ -94,7 +98,8 @@ export function App() {
               {monitoring.status.should_retrain
                 ? "Drift / Retrain Triggered"
                 : "Monitoring Healthy"}{" "}
-              · Drift {(monitoring.status.drifted_feature_share * 100).toFixed(0)}%
+              · Drift{" "}
+              {(monitoring.status.drifted_feature_share * 100).toFixed(0)}%
             </span>
           )}
         </div>
@@ -102,7 +107,8 @@ export function App() {
 
       {error && (
         <div className="error-banner">
-          API unreachable ({error}). Start backend with <code>make run-api</code>.
+          API unreachable ({error}). Start backend with{" "}
+          <code>make run-api</code>.
         </div>
       )}
 
@@ -129,6 +135,7 @@ export function App() {
               forecasts={forecast.forecasts}
               selectedAreaId={selectedAreaId}
               onSelectArea={setSelectedAreaId}
+              isDemoFallback={forecast.is_demo_fallback}
             />
           )}
         </section>
@@ -151,7 +158,9 @@ export function App() {
                 {(forecast?.forecasts ?? []).slice(0, 8).map((row) => (
                   <tr
                     key={row.area_id}
-                    className={row.area_id === selectedAreaId ? "row-selected" : ""}
+                    className={
+                      row.area_id === selectedAreaId ? "row-selected" : ""
+                    }
                     onClick={() => setSelectedAreaId(row.area_id)}
                   >
                     <td>{row.area_name}</td>
