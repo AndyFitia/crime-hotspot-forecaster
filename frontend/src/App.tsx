@@ -24,6 +24,7 @@ export function App() {
   const [explanation, setExplanation] = useState<ExplainResponse | null>(null);
   const [explainLoading, setExplainLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [explainError, setExplainError] = useState<string | null>(null);
 
   useEffect(() => {
     fetchCities()
@@ -54,12 +55,47 @@ export function App() {
   }, [selectedCityKey]);
 
   useEffect(() => {
-    if (!selectedAreaId) return;
+    if (!selectedAreaId) {
+      setExplanation(null);
+      return;
+    }
+
+    let cancelled = false;
+
     setExplainLoading(true);
+    setExplanation(null);
+    setExplainError(null);
+
     fetchExplanation(selectedCityKey, selectedAreaId)
-      .then(setExplanation)
-      .catch((err: Error) => setError(err.message))
-      .finally(() => setExplainLoading(false));
+      .then((result) => {
+        if (cancelled) return;
+
+        // Never display an explanation belonging to another area.
+        if (result.area_id.trim() !== selectedAreaId.trim()) {
+          setExplanation(null);
+          setExplainError(
+            `The API returned an explanation for ${result.area_name}, ` +
+              `but the selected area has ID ${selectedAreaId}.`,
+          );
+          return;
+        }
+
+        setExplanation(result);
+      })
+      .catch((err: Error) => {
+        if (!cancelled) {
+          setExplainError(err.message);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setExplainLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [selectedCityKey, selectedAreaId]);
 
   const activeCity = cities.find((c) => c.city === selectedCityKey) ?? null;
@@ -141,7 +177,11 @@ export function App() {
         </section>
 
         <aside className="side-stack">
-          <XaiTrustPanel explanation={explanation} loading={explainLoading} />
+          <XaiTrustPanel
+            explanation={explanation}
+            loading={explainLoading}
+            error={explainError}
+          />
 
           <div className="card">
             <h3>Top Forecasted Areas ({activeCity?.area_unit ?? "Area"})</h3>

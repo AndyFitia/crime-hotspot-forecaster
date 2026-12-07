@@ -3,12 +3,29 @@ import type { ExplainResponse } from "../types/api";
 interface XaiTrustPanelProps {
   explanation: ExplainResponse | null;
   loading: boolean;
+  error?: string | null;
 }
 
-export function XaiTrustPanel({ explanation, loading }: XaiTrustPanelProps) {
+export function XaiTrustPanel({
+  explanation,
+  loading,
+  error,
+}: XaiTrustPanelProps) {
   if (loading) {
-    return <div className="card">Computing SHAP &amp; ICAI 2026 Trust Audit…</div>;
+    return (
+      <div className="card">Computing SHAP &amp; ICAI 2026 Trust Audit…</div>
+    );
   }
+
+  if (error) {
+    return (
+      <div className="card" role="alert">
+        <h3>Explanation unavailable</h3>
+        <p>{error}</p>
+      </div>
+    );
+  }
+
   if (!explanation) {
     return (
       <div className="card">
@@ -19,7 +36,10 @@ export function XaiTrustPanel({ explanation, loading }: XaiTrustPanelProps) {
   }
 
   const { audit, contributions } = explanation;
-  const maxAbs = Math.max(...contributions.map((c) => Math.abs(c.shap_value)), 0.01);
+  const maxAbs = Math.max(
+    ...contributions.map((c) => Math.abs(c.shap_value)),
+    0.01,
+  );
 
   return (
     <div className="card">
@@ -53,10 +73,15 @@ export function XaiTrustPanel({ explanation, loading }: XaiTrustPanelProps) {
         </div>
       </div>
 
-      <h4>Top Feature Drivers (Forecast: {explanation.predicted_count.toFixed(1)})</h4>
+      <h4>
+        Top Feature Drivers (Forecast: {explanation.predicted_count.toFixed(1)})
+      </h4>
       <div className="contrib-list">
         {contributions.slice(0, 6).map((c) => {
-          const widthPct = Math.min(100, (Math.abs(c.shap_value) / maxAbs) * 100);
+          const widthPct = Math.min(
+            100,
+            (Math.abs(c.shap_value) / maxAbs) * 100,
+          );
           const positive = c.shap_value >= 0;
           return (
             <div key={c.feature} className="contrib-row">
