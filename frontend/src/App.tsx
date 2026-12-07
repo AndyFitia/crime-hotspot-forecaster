@@ -6,7 +6,7 @@ import {
   fetchMonitoring,
 } from "./api/client";
 import { EthicsBanner } from "./components/EthicsBanner";
-import { HotspotMap } from "./components/HotspotMap";
+import { HotspotMap } from "./components/map/HotspotMap";
 import { XaiTrustPanel } from "./components/XaiTrustPanel";
 import type {
   CitySummary,

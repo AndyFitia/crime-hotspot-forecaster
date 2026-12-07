@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import type { AreaForecast, CitySummary } from "../types/api";
-import { useChicagoCommunityAreas } from "../hooks/useChicagoCommunityAreas";
+import type { AreaForecast, CitySummary } from "../../types/api";
+import { useChicagoCommunityAreas } from "../../hooks/useChicagoCommunityAreas";
 import {
   createChicagoForecastLookup,
   findChicagoForecast,
   normalizeAreaId,
-} from "../utils/areaMatching";
-import { ChicagoCommunityAreaProperties } from "../types/geojson";
+} from "../../utils/areaMatching";
+import { ChicagoCommunityAreaProperties } from "../../types/geojson";
 
 interface HotspotMapProps {
   city: CitySummary;
