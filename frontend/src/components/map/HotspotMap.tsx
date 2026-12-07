@@ -88,15 +88,21 @@ export function HotspotMap({
     if (!map) return;
     if (baseLayerRef.current) map.removeLayer(baseLayerRef.current);
 
-    // Keep the same detailed OpenStreetMap cartography in both app themes.
-    // Dark mode is expressed by the surrounding interface and forecast overlays,
-    // not by switching the map to a low-detail dark basemap.
-    const tileUrl = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
-    const attribution =
-      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+    // Light mode uses OpenStreetMap Standard. Dark mode uses CARTO Dark Matter
+    // when a key is configured; without one, fall back to OSM instead of showing
+    // CARTO's "API key required" watermark.
+    const cartoApiKey = import.meta.env.VITE_CARTO_API_KEY?.trim();
+    const useCartoDark = theme === "dark" && Boolean(cartoApiKey);
+    const tileUrl = useCartoDark
+      ? `https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}.png?key=${encodeURIComponent(cartoApiKey!)}`
+      : "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
+    const attribution = useCartoDark
+      ? '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, &copy; <a href="https://carto.com/attributions">CARTO</a>'
+      : '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
     baseLayerRef.current = L.tileLayer(tileUrl, {
-      maxZoom: 19,
+      ...(useCartoDark ? {} : { subdomains: "abc" }),
+      maxZoom: useCartoDark ? 20 : 19,
       attribution,
     }).addTo(map);
     baseLayerRef.current.bringToBack();
