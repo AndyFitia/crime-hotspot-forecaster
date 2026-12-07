@@ -13,95 +13,158 @@ export function XaiTrustPanel({
 }: XaiTrustPanelProps) {
   if (loading) {
     return (
-      <div className="card">Computing SHAP &amp; ICAI 2026 Trust Audit…</div>
+      <section className="xai-card">
+        <div className="xai-card-heading">
+          <span className="eyebrow">MODEL TRANSPARENCY</span>
+          <span className="subtle-status">ANALYZING</span>
+        </div>
+        <div className="xai-loading">
+          <span className="loading-spinner" />
+          <div>
+            <strong>Running trust audit</strong>
+            <p>Computing feature contributions and model checks…</p>
+          </div>
+        </div>
+      </section>
     );
   }
 
   if (error) {
     return (
-      <div className="card" role="alert">
-        <h3>Explanation unavailable</h3>
-        <p>{error}</p>
-      </div>
+      <section className="xai-card" role="alert">
+        <div className="xai-card-heading">
+          <span className="eyebrow">MODEL TRANSPARENCY</span>
+        </div>
+        <div className="xai-empty">
+          <strong>Explanation unavailable</strong>
+          <p>{error}</p>
+        </div>
+      </section>
     );
   }
 
   if (!explanation) {
     return (
-      <div className="card">
-        Click any area on the map or table to inspect local SHAP drivers and its
-        ICAI 2026 Trust Certification Score.
-      </div>
+      <section className="xai-card">
+        <div className="xai-card-heading">
+          <span className="eyebrow">MODEL TRANSPARENCY</span>
+          <span className="subtle-status">XAI AUDIT</span>
+        </div>
+        <div className="xai-empty">
+          <div className="xai-empty-mark">✳</div>
+          <strong>See what drives the forecast</strong>
+          <p>
+            Select an area to inspect its leading contributing factors and the
+            model’s trust certification.
+          </p>
+        </div>
+      </section>
     );
   }
 
   const { audit, contributions } = explanation;
   const maxAbs = Math.max(
-    ...contributions.map((c) => Math.abs(c.shap_value)),
+    ...contributions.map((item) => Math.abs(item.shap_value)),
     0.01,
   );
 
   return (
-    <div className="card">
-      <div className="card-header">
-        <h3>
-          XAI Audit: {explanation.area_name} ({explanation.crime_family})
-        </h3>
-        <span className={`pill ${audit.certified ? "pill--ok" : "pill--warn"}`}>
-          {audit.certified ? "Trust Certified" : "Review Needed"} · T ={" "}
-          {(audit.trust_score * 100).toFixed(1)}%
+    <section className="xai-card">
+      <div className="xai-card-heading">
+        <span className="eyebrow">MODEL TRANSPARENCY</span>
+        <span
+          className={`certification ${audit.certified ? "certified" : "needs-review"}`}
+        >
+          <i />
+          {audit.certified ? "Certified" : "Review needed"}
         </span>
       </div>
+      <h3>Why this forecast?</h3>
+      <p className="xai-area-caption">
+        {explanation.area_name} <span>·</span>{" "}
+        {explanation.crime_family.replaceAll("_", " ")}
+      </p>
 
-      <div className="trust-grid">
-        <div className="metric-box">
-          <span className="metric-label">Robustness R(x)</span>
-          <strong>{(audit.robustness * 100).toFixed(1)}%</strong>
-          <small>Gaussian noise + JS divergence</small>
+      <div className="trust-score-row">
+        <div className="trust-score-number">
+          <strong>
+            {(audit.trust_score * 100).toFixed(0)}
+            <small>%</small>
+          </strong>
+          <span>Trust score</span>
         </div>
-        <div className="metric-box">
-          <span className="metric-label">Fidelity F(x)</span>
-          <strong>{(audit.fidelity * 100).toFixed(1)}%</strong>
-          <small>Top-k feature ablation</small>
-        </div>
-        <div className="metric-box">
-          <span className="metric-label">Trust Score T(x)</span>
-          <strong>{(audit.trust_score * 100).toFixed(1)}%</strong>
-          <small>
-            α={audit.alpha}, β={audit.beta} (ICAI 2026)
-          </small>
+        <div className="trust-score-detail">
+          <div className="trust-score-track">
+            <i
+              style={{
+                width: `${Math.max(0, Math.min(100, audit.trust_score * 100))}%`,
+              }}
+            />
+          </div>
+          <p>Composite score from robustness and explanation fidelity.</p>
         </div>
       </div>
 
-      <h4>
-        Top Feature Drivers (Forecast: {explanation.predicted_count.toFixed(1)})
-      </h4>
+      <div className="trust-metrics">
+        <div>
+          <span>Robustness</span>
+          <strong>{(audit.robustness * 100).toFixed(0)}%</strong>
+        </div>
+        <div>
+          <span>Fidelity</span>
+          <strong>{(audit.fidelity * 100).toFixed(0)}%</strong>
+        </div>
+        <div>
+          <span>Forecast</span>
+          <strong>{explanation.predicted_count.toFixed(1)}</strong>
+        </div>
+      </div>
+
+      <div className="drivers-heading">
+        <div>
+          <h4>Top contributing factors</h4>
+          <span>SHAP feature impact</span>
+        </div>
+        <span className="drivers-legend">
+          <i className="impact-positive" /> Increases{" "}
+          <i className="impact-negative" /> Decreases
+        </span>
+      </div>
       <div className="contrib-list">
-        {contributions.slice(0, 6).map((c) => {
+        {contributions.slice(0, 5).map((item) => {
           const widthPct = Math.min(
             100,
-            (Math.abs(c.shap_value) / maxAbs) * 100,
+            (Math.abs(item.shap_value) / maxAbs) * 100,
           );
-          const positive = c.shap_value >= 0;
+          const positive = item.shap_value >= 0;
           return (
-            <div key={c.feature} className="contrib-row">
-              <span className="contrib-name">
-                {c.feature} <small>({c.feature_value.toFixed(2)})</small>
-              </span>
+            <div key={item.feature} className="contrib-item">
+              <div className="contrib-topline">
+                <span>{item.feature.replaceAll("_", " ")}</span>
+                <strong
+                  className={positive ? "contrib-positive" : "contrib-negative"}
+                >
+                  {positive ? "+" : ""}
+                  {item.shap_value.toFixed(2)}
+                </strong>
+              </div>
               <div className="contrib-bar-wrap">
-                <div
-                  className={`contrib-bar ${positive ? "bar-pos" : "bar-neg"}`}
+                <i
+                  className={positive ? "bar-positive" : "bar-negative"}
                   style={{ width: `${widthPct}%` }}
                 />
               </div>
-              <span className="contrib-val">
-                {positive ? "+" : ""}
-                {c.shap_value.toFixed(2)}
+              <span className="contrib-feature-value">
+                Observed feature value · {item.feature_value.toFixed(2)}
               </span>
             </div>
           );
         })}
       </div>
-    </div>
+      <div className="xai-footnote">
+        Trust metrics are model diagnostics, not a measure of safety for people
+        or places.
+      </div>
+    </section>
   );
 }

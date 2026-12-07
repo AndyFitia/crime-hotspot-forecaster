@@ -1,0 +1,104 @@
+.map-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 590px;
+  z-index: 1;
+  background: var(--surface-muted);
+}
+.map-canvas.leaflet-container {
+  color: var(--text);
+  font-family: inherit;
+}
+.leaflet-container a {
+  color: var(--accent);
+}
+.leaflet-control-attribution {
+  display: block !important;
+  margin: 0 5px 5px 0 !important;
+  padding: 3px 6px !important;
+  color: var(--muted) !important;
+  border-radius: 6px;
+  background: var(--map-label-bg) !important;
+  font-size: 8px !important;
+  line-height: 1.35 !important;
+}
+.leaflet-control-attribution a {
+  color: var(--accent-strong) !important;
+}
+.leaflet-bottom.leaflet-right {
+  right: 10px;
+  bottom: 10px;
+}
+.leaflet-control-zoom {
+  overflow: hidden;
+  border: 1px solid var(--border) !important;
+  border-radius: 9px !important;
+  box-shadow: var(--shadow-soft) !important;
+}
+.leaflet-control-zoom a {
+  width: 29px !important;
+  height: 29px !important;
+  color: var(--text-secondary) !important;
+  border-bottom: 1px solid var(--border) !important;
+  background: var(--map-label-bg) !important;
+  line-height: 29px !important;
+}
+.leaflet-control-zoom a:last-child {
+  border-bottom: 0 !important;
+}
+.leaflet-control-zoom a:hover {
+  color: var(--accent) !important;
+  background: var(--surface-soft) !important;
+}
+.leaflet-tooltip.sentinel-map-tooltip {
+  padding: 8px 10px;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--map-label-bg);
+  box-shadow: var(--shadow);
+  font-family: inherit;
+}
+.leaflet-tooltip.sentinel-map-tooltip::before {
+  border-top-color: var(--surface);
+}
+.map-tooltip-content {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.map-tooltip-content strong {
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 750;
+}
+.map-tooltip-content span {
+  color: var(--text-secondary);
+  font-size: 8px;
+}
+.map-data-status {
+  position: absolute;
+  top: 55px;
+  left: 13px;
+  z-index: 420;
+  padding: 6px 9px;
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--map-label-bg);
+  font-size: 8px;
+  box-shadow: var(--shadow-soft);
+}
+.map-data-error {
+  color: var(--red);
+}
+.leaflet-container svg path.leaflet-interactive:focus {
+  outline: none !important;
+  box-shadow: none !important;
+}
+.leaflet-container svg path.leaflet-interactive:focus-visible {
+  outline: none !important;
+  filter: drop-shadow(0 0 2px var(--text)) drop-shadow(0 0 3px var(--accent));
+}
