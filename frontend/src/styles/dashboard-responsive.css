@@ -1,9 +1,6 @@
 @media (max-width: 1120px) {
-  html,
-  body,
-  #root {
-    height: auto;
-    overflow: auto;
+  .app-shell--spacious {
+    min-height: 100vh;
   }
 
   .app-shell--spacious {

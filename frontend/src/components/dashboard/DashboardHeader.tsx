@@ -51,6 +51,7 @@ export function DashboardHeader({
           className={`panel-toggle ${leftPanelOpen ? "is-active" : ""}`}
           type="button"
           onClick={onToggleLeftPanel}
+          aria-label={leftPanelOpen ? "Hide priority areas" : "Show priority areas"}
           aria-expanded={leftPanelOpen}
           aria-controls="priority-areas-panel"
           title={leftPanelOpen ? "Hide priority areas" : "Show priority areas"}
@@ -62,6 +63,7 @@ export function DashboardHeader({
           className={`panel-toggle ${rightPanelOpen ? "is-active" : ""}`}
           type="button"
           onClick={onToggleRightPanel}
+          aria-label={rightPanelOpen ? "Hide area insights" : "Show area insights"}
           aria-expanded={rightPanelOpen}
           aria-controls="area-inspector-panel"
           title={rightPanelOpen ? "Hide area insights" : "Show area insights"}

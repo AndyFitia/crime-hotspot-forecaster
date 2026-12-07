@@ -51,6 +51,17 @@ export function App() {
   }, [theme]);
 
   useEffect(() => {
+    const media = window.matchMedia("(min-width: 1121px)");
+    const syncPanels = (event: MediaQueryListEvent) => {
+      setLeftPanelOpen(event.matches);
+      setRightPanelOpen(event.matches);
+    };
+
+    media.addEventListener("change", syncPanels);
+    return () => media.removeEventListener("change", syncPanels);
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
 
     fetchCities()

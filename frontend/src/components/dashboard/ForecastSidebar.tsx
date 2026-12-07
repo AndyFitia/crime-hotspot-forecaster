@@ -165,19 +165,6 @@ export function ForecastSidebar({
           })}
         </div>
       </section>
-
-      <div className="sidebar-bottom">
-        <div className="integrity-card">
-          <div className="integrity-icon">
-            <Icon name="shield-check" size={17} />
-          </div>
-          <div>
-            <strong>Responsible by design</strong>
-            <p>Area-level patterns, not individual risk.</p>
-          </div>
-        </div>
-        <div className="sidebar-footnote">CRIME FORECAST SYSTEM 1.0</div>
-      </div>
     </aside>
   );
 }

@@ -829,3 +829,521 @@ body,
     min-height: 34px;
   }
 }
+
+/* ---------------------------------------------------------------
+   Workspace refinement: scroll regions, adaptive overlays and mobile
+   --------------------------------------------------------------- */
+
+/* Workspace polish: consistent surfaces, readable hierarchy and touch targets. */
+.app-shell--map-workspace {
+  --workspace-gutter: clamp(10px, 1.5vw, 22px);
+  --workspace-top: 94px;
+  --workspace-bottom: 104px;
+}
+
+.app-shell--map-workspace .map-workspace-toolbar {
+  border-color: color-mix(in srgb, var(--border-strong) 72%, transparent);
+  box-shadow: 0 12px 34px rgba(18, 35, 49, .13);
+}
+
+.app-shell--map-workspace .toolbar-brand .brand-mark,
+.app-shell--map-workspace .floating-sidebar .brand-mark {
+  box-shadow: 0 5px 14px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.app-shell--map-workspace .panel-toggle,
+.app-shell--map-workspace .theme-toggle,
+.app-shell--map-workspace .dashboard-header-actions .icon-button {
+  min-height: 40px;
+  transition: transform .16s ease, background .16s ease, border-color .16s ease;
+}
+
+.app-shell--map-workspace .panel-toggle:active,
+.app-shell--map-workspace .theme-toggle:active,
+.app-shell--map-workspace .dashboard-header-actions .icon-button:active {
+  transform: translateY(1px);
+}
+
+.app-shell--map-workspace .map-workspace-left-rail,
+.app-shell--map-workspace .map-workspace-right-rail {
+  filter: drop-shadow(0 14px 24px rgba(18, 35, 49, .08));
+}
+
+.app-shell--map-workspace .sidebar.floating-sidebar,
+.app-shell--map-workspace .map-workspace-right-rail {
+  border-color: color-mix(in srgb, var(--border-strong) 65%, transparent);
+}
+
+.app-shell--map-workspace .floating-sidebar .area-row {
+  min-height: 66px;
+  padding: 9px 8px;
+  transition: background .16s ease, border-color .16s ease, transform .16s ease;
+}
+
+.app-shell--map-workspace .floating-sidebar .area-row:hover {
+  transform: translateX(2px);
+}
+
+.app-shell--map-workspace .floating-sidebar .area-row:focus-visible,
+.app-shell--map-workspace .panel-dismiss:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 38%, transparent);
+  outline-offset: 2px;
+}
+
+.app-shell--map-workspace .floating-sidebar .search-field:focus-within,
+.app-shell--map-workspace .floating-sidebar .select-wrap:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.app-shell--map-workspace .inspector-column > section {
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  box-shadow: 0 5px 16px rgba(18, 35, 49, .045);
+}
+
+.app-shell--map-workspace .summary-metric {
+  border: 1px solid color-mix(in srgb, var(--border-strong) 60%, transparent);
+  box-shadow: 0 10px 28px rgba(18, 35, 49, .13);
+}
+
+.app-shell--map-workspace .map-workspace-notices {
+  width: min(560px, calc(100vw - 40px));
+}
+
+.app-shell--map-workspace button:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
+@media (min-width: 1500px) {
+  .app-shell--map-workspace {
+    --workspace-left-width: 320px;
+    --workspace-right-width: 370px;
+  }
+  .app-shell--map-workspace .map-workspace-metrics {
+    width: min(820px, calc(100vw - 760px));
+  }
+}
+
+@media (max-width: 1120px) {
+  .app-shell--map-workspace {
+    --workspace-top: 82px;
+    --workspace-bottom: 104px;
+  }
+  .app-shell--map-workspace .map-workspace-left-rail,
+  .app-shell--map-workspace .map-workspace-right-rail {
+    bottom: 102px;
+  }
+  .app-shell--map-workspace .summary-metric {
+    min-height: 72px;
+  }
+}
+
+@media (max-width: 760px) {
+  html, body, #root {
+    width: 100%;
+    height: 100%;
+    min-height: 100%;
+    overflow: hidden;
+  }
+  .app-shell--map-workspace {
+    height: 100dvh;
+    min-height: 480px;
+    --workspace-top: 72px;
+    --workspace-bottom: 86px;
+  }
+  .app-shell--map-workspace .map-workspace-toolbar {
+    top: max(8px, env(safe-area-inset-top));
+    right: 8px;
+    left: 8px;
+    min-height: 54px;
+    padding: 6px 8px;
+    gap: 6px;
+    border-radius: 14px;
+  }
+  .app-shell--map-workspace .toolbar-brand .brand-mark {
+    width: 34px;
+    height: 34px;
+  }
+  .app-shell--map-workspace .toolbar-brand .brand-wordmark strong {
+    font-size: 12px;
+  }
+  .app-shell--map-workspace .dashboard-header-actions {
+    gap: 4px;
+  }
+  .app-shell--map-workspace .dashboard-header-actions .panel-toggle,
+  .app-shell--map-workspace .dashboard-header-actions .icon-button,
+  .app-shell--map-workspace .dashboard-header-actions .theme-toggle {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    min-height: 36px;
+    border-radius: 10px;
+  }
+  .app-shell--map-workspace .map-workspace-left-rail,
+  .app-shell--map-workspace .map-workspace-right-rail {
+    top: 70px;
+    bottom: calc(92px + env(safe-area-inset-bottom));
+    width: min(360px, calc(100vw - 16px));
+    max-height: none;
+  }
+  .app-shell--map-workspace .map-workspace-left-rail { left: 8px; }
+  .app-shell--map-workspace .map-workspace-right-rail { right: 8px; }
+  .app-shell--map-workspace .sidebar.floating-sidebar {
+    border-radius: 15px;
+    padding: 14px 13px 12px;
+  }
+  .app-shell--map-workspace .map-context-pill {
+    top: 78px;
+    min-height: 31px;
+    max-width: calc(100vw - 24px);
+    padding: 6px 9px;
+    font-size: 8px;
+  }
+  .app-shell--map-workspace .map-overlay-label {
+    top: 116px;
+    left: 9px;
+    max-width: calc(100vw - 18px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .app-shell--map-workspace .map-legend--floating {
+    top: auto;
+    right: 9px;
+    bottom: calc(94px + env(safe-area-inset-bottom));
+    gap: 7px;
+    padding: 7px 9px;
+  }
+  .app-shell--map-workspace .map-workspace-metrics {
+    right: 8px;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    left: 8px;
+  }
+  .app-shell--map-workspace .metric-strip {
+    width: 100%;
+    grid-auto-flow: initial;
+    grid-auto-columns: initial;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .app-shell--map-workspace .summary-metric {
+    min-width: 0;
+    min-height: 58px;
+    gap: 7px;
+    padding: 8px;
+    border-radius: 11px;
+  }
+  .app-shell--map-workspace .summary-metric .metric-icon {
+    width: 28px;
+    height: 28px;
+    flex-basis: 28px;
+  }
+  .app-shell--map-workspace .summary-metric > div:nth-child(2) span {
+    font-size: 8px;
+  }
+  .app-shell--map-workspace .summary-metric > div:nth-child(2) strong {
+    font-size: 14px;
+  }
+  .app-shell--map-workspace .map-workspace-notices {
+    top: 130px;
+    right: 8px;
+    left: 8px;
+    width: auto;
+    max-height: 110px;
+    transform: none;
+  }
+}
+
+@media (max-width: 380px) {
+  .app-shell--map-workspace .toolbar-brand .brand-wordmark strong {
+    max-width: 95px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .app-shell--map-workspace .dashboard-header-actions .panel-toggle,
+  .app-shell--map-workspace .dashboard-header-actions .icon-button,
+  .app-shell--map-workspace .dashboard-header-actions .theme-toggle {
+    width: 32px;
+    min-width: 32px;
+    height: 33px;
+    min-height: 33px;
+  }
+  .app-shell--map-workspace .summary-metric .metric-icon { display: none; }
+  .app-shell--map-workspace .summary-metric > div:nth-child(2) strong { font-size: 13px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+/* Scroll ownership: the sidebar shell stays fixed while its area list scrolls. */
+.app-shell--map-workspace .sidebar.floating-sidebar {
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.app-shell--map-workspace .floating-sidebar .brand-lockup,
+.app-shell--map-workspace .floating-sidebar .sidebar-intro,
+.app-shell--map-workspace .floating-sidebar .sidebar-control-section,
+.app-shell--map-workspace .floating-sidebar .sidebar-divider,
+.app-shell--map-workspace .floating-sidebar .sidebar-bottom {
+  flex: 0 0 auto;
+}
+
+.app-shell--map-workspace .floating-sidebar .priority-section {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.app-shell--map-workspace .floating-sidebar .list-heading,
+.app-shell--map-workspace .floating-sidebar .search-field {
+  flex: 0 0 auto;
+}
+
+.app-shell--map-workspace .floating-sidebar .area-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+  -webkit-overflow-scrolling: touch;
+}
+
+.app-shell--map-workspace .floating-sidebar .area-list::-webkit-scrollbar,
+.app-shell--map-workspace .inspector-column::-webkit-scrollbar {
+  width: 6px;
+}
+
+.app-shell--map-workspace .floating-sidebar .area-list::-webkit-scrollbar-thumb,
+.app-shell--map-workspace .inspector-column::-webkit-scrollbar-thumb {
+  border-radius: 99px;
+  background: var(--border-strong);
+}
+
+.app-shell--map-workspace .floating-sidebar .sidebar-bottom {
+  margin-top: auto;
+  padding-top: 10px;
+}
+
+/* The right panel owns its own vertical scroll area. */
+.app-shell--map-workspace .map-workspace-right-rail {
+  min-height: 0;
+}
+
+.app-shell--map-workspace .map-workspace-right-rail .inspector-column {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Keep the model caveat clear of the toolbar and let its content wrap. */
+.app-shell--map-workspace .map-workspace-notices {
+  top: calc(14px + 64px + 12px);
+  right: auto;
+  left: 50%;
+  width: min(640px, calc(100vw - 2 * var(--workspace-gutter)));
+  min-width: 0;
+  max-height: min(26vh, 190px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  transform: translateX(-50%);
+  pointer-events: auto;
+}
+
+.app-shell--map-workspace .map-workspace-notices .ethics-banner {
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px 14px;
+}
+
+.app-shell--map-workspace .map-workspace-notices .ethics-icon {
+  flex: 0 0 30px;
+  margin-top: 1px;
+}
+
+.app-shell--map-workspace .map-workspace-notices .ethics-copy {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.app-shell--map-workspace .map-workspace-notices .ethics-copy p {
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.app-shell--map-workspace .map-workspace-notices .demo-label {
+  flex: 0 0 auto;
+  max-width: 100%;
+  white-space: nowrap;
+}
+
+/* Floating map controls sit below the caveat instead of colliding with it. */
+.app-shell--map-workspace .map-overlay-label {
+  top: clamp(190px, 22vh, 218px);
+  left: calc(var(--workspace-left-width) + 2 * var(--workspace-gutter));
+  max-width: min(360px, calc(100vw - 2 * var(--workspace-gutter)));
+  min-width: 0;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.app-shell--map-workspace .map-legend--floating {
+  top: clamp(190px, 22vh, 218px);
+  right: calc(var(--workspace-right-width) + 2 * var(--workspace-gutter));
+  max-width: min(260px, calc(100vw - 2 * var(--workspace-gutter)));
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 7px 11px;
+}
+
+.app-shell--map-workspace .map-overlay-note {
+  max-width: min(310px, calc(100vw - 2 * var(--workspace-gutter)));
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1120px) {
+  .app-shell--map-workspace .map-workspace-notices {
+    top: 78px;
+    width: min(620px, calc(100vw - 24px));
+    max-height: 23vh;
+  }
+
+  .app-shell--map-workspace .map-overlay-label {
+    top: clamp(178px, 23vh, 210px);
+    left: 12px;
+  }
+
+  .app-shell--map-workspace .map-legend--floating {
+    top: clamp(178px, 23vh, 210px);
+    right: 12px;
+  }
+
+  .app-shell--map-workspace .floating-sidebar .area-list {
+    max-height: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .app-shell--map-workspace .map-workspace-notices {
+    top: calc(62px + env(safe-area-inset-top));
+    right: 8px;
+    left: 8px;
+    width: auto;
+    max-height: 24vh;
+    transform: none;
+  }
+
+  .app-shell--map-workspace .map-workspace-notices .ethics-banner {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: 8px 10px;
+    padding: 10px 11px;
+  }
+
+  .app-shell--map-workspace .map-workspace-notices .ethics-icon {
+    grid-row: 1 / span 2;
+    width: 28px;
+    height: 28px;
+  }
+
+  .app-shell--map-workspace .map-workspace-notices .ethics-copy strong {
+    display: block;
+    font-size: 10px;
+    line-height: 1.35;
+  }
+
+  .app-shell--map-workspace .map-workspace-notices .ethics-copy p {
+    font-size: 9px;
+    line-height: 1.4;
+  }
+
+  .app-shell--map-workspace .map-workspace-notices .demo-label {
+    grid-column: 2;
+    justify-self: start;
+    padding: 4px 6px;
+    font-size: 7px;
+  }
+
+  .app-shell--map-workspace .map-overlay-label {
+    top: clamp(158px, 20vh, 184px);
+    left: 9px;
+    max-width: calc(100vw - 18px);
+    padding: 7px 9px;
+    font-size: 8px;
+  }
+
+  .app-shell--map-workspace .map-legend--floating {
+    top: auto;
+    right: 9px;
+    bottom: calc(148px + env(safe-area-inset-bottom));
+    left: 9px;
+    width: max-content;
+    max-width: calc(100vw - 18px);
+    margin-left: auto;
+    justify-content: flex-end;
+    gap: 6px 9px;
+    padding: 7px 9px;
+  }
+
+  .app-shell--map-workspace .map-legend--floating span {
+    font-size: 8px;
+  }
+
+  .app-shell--map-workspace .map-workspace-left-rail,
+  .app-shell--map-workspace .map-workspace-right-rail {
+    top: calc(70px + env(safe-area-inset-top));
+    bottom: calc(92px + env(safe-area-inset-bottom));
+    max-height: none;
+  }
+
+  .app-shell--map-workspace .sidebar.floating-sidebar {
+    min-height: 0;
+  }
+
+  .app-shell--map-workspace .floating-sidebar .priority-section {
+    min-height: 0;
+  }
+
+  .app-shell--map-workspace .floating-sidebar .area-list {
+    min-height: 80px;
+  }
+
+  .app-shell--map-workspace .map-workspace-right-rail .inspector-column {
+    min-height: 0;
+  }
+}
+
+@media (max-width: 420px) {
+  .app-shell--map-workspace .map-workspace-notices .ethics-banner {
+    padding: 9px;
+  }
+
+  .app-shell--map-workspace .map-overlay-label {
+    max-width: calc(100vw - 18px);
+  }
+
+  .app-shell--map-workspace .map-legend--floating {
+    bottom: calc(146px + env(safe-area-inset-bottom));
+  }
+}
