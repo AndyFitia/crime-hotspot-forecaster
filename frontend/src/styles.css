@@ -1,10 +1,4 @@
 @import "./styles/tokens.css";
 @import "./styles/base.css";
-@import "./styles/layout.css";
-@import "./styles/components.css";
-@import "./styles/map.css";
-@import "./styles/responsive.css";
 @import "./styles/dashboard.css";
-@import "./styles/dashboard-components.css";
-@import "./styles/dashboard-responsive.css";
-@import "./styles/workspace.css";
+@import "./styles/map.css";
