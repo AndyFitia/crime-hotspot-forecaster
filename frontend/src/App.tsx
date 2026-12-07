@@ -21,6 +21,10 @@ import type {
   MonitoringResponse,
 } from "./types/api";
 
+const isWideScreen = () =>
+  typeof window !== "undefined" &&
+  window.matchMedia("(min-width: 1121px)").matches;
+
 export function App() {
   const [cities, setCities] = useState<CitySummary[]>([]);
   const [selectedCityKey, setSelectedCityKey] = useState<string>("chicago");
@@ -38,6 +42,8 @@ export function App() {
     return saved === "light" || saved === "dark" ? saved : "light";
   });
   const [refreshKey, setRefreshKey] = useState(0);
+  const [leftPanelOpen, setLeftPanelOpen] = useState(isWideScreen);
+  const [rightPanelOpen, setRightPanelOpen] = useState(isWideScreen);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -165,77 +171,110 @@ export function App() {
   );
   const isDrifted = monitoring?.status.should_retrain ?? false;
 
-  function handleThemeToggle() {
-    setTheme((currentTheme) => (currentTheme === "light" ? "dark" : "light"));
-  }
-
   return (
-    <div className="app-shell app-shell--spacious">
-      <ForecastSidebar
-        cities={cities}
-        selectedCityKey={selectedCityKey}
-        onCityChange={setSelectedCityKey}
-        forecasts={forecasts}
-        rankedForecasts={rankedForecasts}
-        maxForecast={maxForecast}
+    <div className="app-shell app-shell--map-workspace">
+      <CityRiskMapPanel
+        activeCity={activeCity}
+        forecast={forecast}
         selectedAreaId={selectedAreaId}
         onSelectArea={setSelectedAreaId}
-        searchTerm={searchTerm}
-        onSearchTermChange={setSearchTerm}
         isLoading={isLoading}
+        hasError={Boolean(error)}
+        theme={theme}
       />
 
-      <main className="main-content">
-        <DashboardHeader
-          forecast={forecast}
-          monitoring={monitoring}
-          isDrifted={isDrifted}
-          isLoading={isLoading}
-          theme={theme}
-          onRefresh={() => setRefreshKey((key) => key + 1)}
-          onToggleTheme={handleThemeToggle}
-        />
+      <DashboardHeader
+        forecast={forecast}
+        monitoring={monitoring}
+        isDrifted={isDrifted}
+        isLoading={isLoading}
+        theme={theme}
+        leftPanelOpen={leftPanelOpen}
+        rightPanelOpen={rightPanelOpen}
+        onRefresh={() => setRefreshKey((key) => key + 1)}
+        onToggleTheme={() =>
+          setTheme((currentTheme) =>
+            currentTheme === "light" ? "dark" : "light",
+          )
+        }
+        onToggleLeftPanel={() => {
+          if (window.matchMedia("(max-width: 760px)").matches) {
+            setRightPanelOpen(false);
+          }
+          setLeftPanelOpen((open) => !open);
+        }}
+        onToggleRightPanel={() => {
+          if (window.matchMedia("(max-width: 760px)").matches) {
+            setLeftPanelOpen(false);
+          }
+          setRightPanelOpen((open) => !open);
+        }}
+      />
 
-        {error && (
-          <div className="error-banner" role="alert">
-            <Icon name="alert-circle" size={19} />
-            <div>
-              <strong>We couldn’t load the forecast.</strong>
-              <p>
-                {error}. Start the backend with <code>make run-api</code>, then
-                refresh.
-              </p>
+      {(error || (activeCity && forecast)) && (
+        <div className="map-workspace-notices">
+          {error && (
+            <div className="error-banner" role="alert">
+              <Icon name="alert-circle" size={18} />
+              <div>
+                <strong>We couldn’t load the forecast.</strong>
+                <p>
+                  {error}. Start the backend with <code>make run-api</code>,
+                  then refresh.
+                </p>
+              </div>
             </div>
-          </div>
-        )}
+          )}
+          {activeCity && forecast && (
+            <EthicsBanner
+              caveat={forecast.ethical_caveat}
+              targetScope={activeCity.target_scope}
+              isDemoFallback={forecast.is_demo_fallback}
+            />
+          )}
+        </div>
+      )}
 
-        {activeCity && forecast && (
-          <EthicsBanner
-            caveat={forecast.ethical_caveat}
-            targetScope={activeCity.target_scope}
-            isDemoFallback={forecast.is_demo_fallback}
-          />
-        )}
-
-        <ForecastMetricStrip
-          activeCity={activeCity}
-          forecast={forecast}
-          monitoring={monitoring}
-          isDrifted={isDrifted}
-          isLoading={isLoading}
-        />
-
-        <div className="workspace-grid">
-          <CityRiskMapPanel
-            activeCity={activeCity}
-            forecast={forecast}
+      {leftPanelOpen && (
+        <div className="map-workspace-left-rail">
+          <ForecastSidebar
+            cities={cities}
+            selectedCityKey={selectedCityKey}
+            onCityChange={setSelectedCityKey}
+            forecasts={forecasts}
+            rankedForecasts={rankedForecasts}
+            maxForecast={maxForecast}
             selectedAreaId={selectedAreaId}
             onSelectArea={setSelectedAreaId}
+            searchTerm={searchTerm}
+            onSearchTermChange={setSearchTerm}
             isLoading={isLoading}
-            hasError={Boolean(error)}
-            theme={theme}
+            onClose={() => setLeftPanelOpen(false)}
           />
+        </div>
+      )}
 
+      {rightPanelOpen && (
+        <aside
+          className="map-workspace-right-rail"
+          id="area-inspector-panel"
+          aria-label="Area intelligence"
+        >
+          <div className="floating-panel-heading">
+            <div>
+              <span className="eyebrow">AREA INTELLIGENCE</span>
+              <strong>Selected area</strong>
+            </div>
+            <button
+              className="panel-dismiss"
+              type="button"
+              onClick={() => setRightPanelOpen(false)}
+              aria-label="Hide area insights"
+              title="Hide panel"
+            >
+              <Icon name="x" size={16} />
+            </button>
+          </div>
           <AreaInspector
             activeCity={activeCity}
             selectedForecast={selectedForecast}
@@ -244,15 +283,23 @@ export function App() {
             explainError={explainError}
             monitoring={monitoring}
           />
-        </div>
+        </aside>
+      )}
 
-        <footer className="page-footer">
-          <span>
-            Crime Hotspot Forecaster <i>·</i> Explainable crime forecasting
-          </span>
-          <span>Built for transparency, not individual profiling.</span>
-        </footer>
-      </main>
+      <div className="map-workspace-metrics">
+        <ForecastMetricStrip
+          activeCity={activeCity}
+          forecast={forecast}
+          monitoring={monitoring}
+          isDrifted={isDrifted}
+          isLoading={isLoading}
+        />
+      </div>
+
+      <div className="map-workspace-footnote">
+        <Icon name="shield-check" size={13} />
+        Area-level patterns, not individual risk
+      </div>
     </div>
   );
 }

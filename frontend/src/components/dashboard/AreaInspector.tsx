@@ -5,7 +5,7 @@ import type {
   MonitoringResponse,
 } from "../../types/api";
 import { XaiTrustPanel } from "../XaiTrustPanel";
-// import { ModelMonitoringCard } from "./ModelMonitoringCard";
+import { ModelMonitoringCard } from "./ModelMonitoringCard";
 import { SelectedAreaCard } from "./SelectedAreaCard";
 
 interface AreaInspectorProps {
@@ -23,9 +23,10 @@ export function AreaInspector({
   explanation,
   explainLoading,
   explainError,
+  monitoring,
 }: AreaInspectorProps) {
   return (
-    <aside className="inspector-column" aria-label="Selected area details">
+    <div className="inspector-column" aria-label="Selected area details">
       <SelectedAreaCard
         activeCity={activeCity}
         selectedForecast={selectedForecast}
@@ -35,7 +36,7 @@ export function AreaInspector({
         loading={explainLoading}
         error={explainError}
       />
-      {/* {monitoring && <ModelMonitoringCard monitoring={monitoring} />} */}
-    </aside>
+      {monitoring && <ModelMonitoringCard monitoring={monitoring} />}
+    </div>
   );
 }

@@ -14,6 +14,7 @@ interface ForecastSidebarProps {
   searchTerm: string;
   onSearchTermChange: (value: string) => void;
   isLoading: boolean;
+  onClose: () => void;
 }
 
 export function ForecastSidebar({
@@ -28,9 +29,14 @@ export function ForecastSidebar({
   searchTerm,
   onSearchTermChange,
   isLoading,
+  onClose,
 }: ForecastSidebarProps) {
   return (
-    <aside className="sidebar">
+    <aside
+      className="sidebar floating-sidebar"
+      id="priority-areas-panel"
+      aria-label="Priority forecast areas"
+    >
       <div className="brand-lockup">
         <div className="brand-mark" aria-hidden="true">
           <Icon name="radar" size={23} />
@@ -39,6 +45,15 @@ export function ForecastSidebar({
           <strong>Crime Hotspot</strong>
           <span>FORECASTER</span>
         </div>
+        <button
+          className="panel-dismiss"
+          type="button"
+          onClick={onClose}
+          aria-label="Hide priority areas"
+          title="Hide panel"
+        >
+          <Icon name="x" size={16} />
+        </button>
       </div>
 
       <div className="sidebar-intro">

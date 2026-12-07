@@ -8,8 +8,12 @@ interface DashboardHeaderProps {
   isDrifted: boolean;
   isLoading: boolean;
   theme: Theme;
+  leftPanelOpen: boolean;
+  rightPanelOpen: boolean;
   onRefresh: () => void;
   onToggleTheme: () => void;
+  onToggleLeftPanel: () => void;
+  onToggleRightPanel: () => void;
 }
 
 export function DashboardHeader({
@@ -18,33 +22,58 @@ export function DashboardHeader({
   isDrifted,
   isLoading,
   theme,
+  leftPanelOpen,
+  rightPanelOpen,
   onRefresh,
   onToggleTheme,
+  onToggleLeftPanel,
+  onToggleRightPanel,
 }: DashboardHeaderProps) {
   return (
-    <header className="topbar dashboard-header">
-      <div className="dashboard-heading-copy">
-        <h1>Explore your city.</h1>
-        <p>Understand where reported incidents may concentrate next.</p>
+    <header className="dashboard-header map-workspace-toolbar">
+      <div className="toolbar-brand" aria-label="Crime Hotspot Forecaster">
+        <div className="brand-mark" aria-hidden="true">
+          <Icon name="radar" size={22} />
+        </div>
+        <div className="brand-wordmark">
+          <strong>Crime Hotspot</strong>
+          <span>FORECASTER</span>
+        </div>
       </div>
 
-      <div className="topbar-actions dashboard-header-actions">
-        <div className="period-chip">
-          <span className="period-icon">
-            <Icon name="calendar-days" size={16} />
-          </span>
-          <span>
-            <small>FORECAST WINDOW</small>
-            <strong>{forecast?.target_period ?? "Preparing forecast"}</strong>
-          </span>
-        </div>
+      <div className="toolbar-context">
+        <span className="eyebrow accent-eyebrow"><span /> PREDICTIVE INTELLIGENCE</span>
+        <strong>{forecast?.target_period ?? "Preparing forecast"}</strong>
+      </div>
+
+      <div className="dashboard-header-actions">
+        <button
+          className={`panel-toggle ${leftPanelOpen ? "is-active" : ""}`}
+          type="button"
+          onClick={onToggleLeftPanel}
+          aria-expanded={leftPanelOpen}
+          aria-controls="priority-areas-panel"
+          title={leftPanelOpen ? "Hide priority areas" : "Show priority areas"}
+        >
+          <Icon name="map" size={16} />
+          <span>Areas</span>
+        </button>
+        <button
+          className={`panel-toggle ${rightPanelOpen ? "is-active" : ""}`}
+          type="button"
+          onClick={onToggleRightPanel}
+          aria-expanded={rightPanelOpen}
+          aria-controls="area-inspector-panel"
+          title={rightPanelOpen ? "Hide area insights" : "Show area insights"}
+        >
+          <Icon name="activity" size={16} />
+          <span>Insights</span>
+        </button>
 
         {monitoring && (
           <div className={`system-status ${isDrifted ? "status-warning" : ""}`}>
             <i />
-            <span>
-              {isDrifted ? "Model review required" : "Model systems healthy"}
-            </span>
+            <span>{isDrifted ? "Model review required" : "Model healthy"}</span>
           </div>
         )}
 
@@ -56,10 +85,8 @@ export function DashboardHeader({
           onClick={onRefresh}
           disabled={isLoading}
         >
-          <Icon name="refresh-cw" size={17} />
+          <Icon name="refresh-cw" size={16} />
         </button>
-
-        <div className="topbar-divider" />
 
         <button
           className="theme-toggle"
@@ -68,8 +95,8 @@ export function DashboardHeader({
           aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
           title={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
         >
-          <Icon name={theme === "light" ? "moon" : "sun"} size={17} />
-          {/* <span>{theme === "light" ? "Dark mode" : "Light mode"}</span> */}
+          <Icon name={theme === "light" ? "moon" : "sun"} size={16} />
+          <span>{theme === "light" ? "Dark" : "Light"}</span>
         </button>
       </div>
     </header>
