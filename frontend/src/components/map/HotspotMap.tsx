@@ -43,7 +43,6 @@ function forecastColor(intensity: number) {
   return "#45a99c";
 }
 
-/** Interactive Leaflet map with theme-aware basemaps and forecast overlays. */
 export function HotspotMap({
   city,
   forecasts,

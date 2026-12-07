@@ -1,0 +1,261 @@
+@media (max-width: 1120px) {
+  html,
+  body,
+  #root {
+    height: auto;
+    overflow: auto;
+  }
+
+  .app-shell--spacious {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 100vh;
+    overflow: visible;
+  }
+
+  .app-shell--spacious .sidebar {
+    position: relative;
+    height: auto;
+    min-height: 0;
+    padding: 20px 24px;
+    overflow: visible;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .app-shell--spacious .brand-lockup {
+    padding: 0 2px 23px;
+  }
+
+  .app-shell--spacious .sidebar-intro {
+    margin-bottom: 18px;
+  }
+
+  .app-shell--spacious .sidebar-divider {
+    margin: 19px 0;
+  }
+
+  .app-shell--spacious .priority-section {
+    min-height: 0;
+  }
+
+  .app-shell--spacious .area-list {
+    max-height: 250px;
+    margin-bottom: 4px;
+  }
+
+  .app-shell--spacious .sidebar-bottom {
+    padding-top: 13px;
+  }
+
+  .app-shell--spacious .sidebar-footnote {
+    padding-top: 11px;
+  }
+
+  .app-shell--spacious .main-content {
+    display: flex;
+    flex-direction: column;
+    gap: 17px;
+    height: auto;
+    min-height: 0;
+    padding: 22px 24px 20px;
+    overflow: visible;
+  }
+
+  .app-shell--spacious .dashboard-header {
+    flex-wrap: wrap;
+    gap: 18px;
+    min-height: 0;
+    padding-bottom: 17px;
+  }
+
+  .app-shell--spacious .workspace-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    min-height: 0;
+  }
+
+  .app-shell--spacious .map-panel {
+    min-height: 580px;
+  }
+
+  .app-shell--spacious .map-frame {
+    min-height: 500px;
+  }
+
+  .app-shell--spacious .map-frame .map-canvas {
+    min-height: 500px !important;
+  }
+
+  .app-shell--spacious .inspector-column {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 16px;
+    overflow: visible;
+  }
+
+  .app-shell--spacious .inspector-column > section:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 720px) {
+  .app-shell--spacious .sidebar {
+    padding: 18px 18px;
+  }
+
+  .app-shell--spacious .main-content {
+    gap: 14px;
+    padding: 18px 18px 20px;
+  }
+
+  .app-shell--spacious .dashboard-header {
+    align-items: flex-start;
+  }
+
+  .app-shell--spacious .dashboard-header-actions {
+    width: 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .app-shell--spacious .period-chip {
+    flex: 1 1 210px;
+  }
+
+  .app-shell--spacious .metric-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 11px;
+  }
+
+  .app-shell--spacious .summary-metric {
+    min-height: 88px;
+    padding: 13px;
+    column-gap: 10px;
+  }
+
+  .app-shell--spacious .map-panel-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 13px;
+    padding: 15px 17px;
+  }
+
+  .app-shell--spacious .map-legend {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 20px;
+  }
+
+  .app-shell--spacious .map-frame,
+  .app-shell--spacious .map-frame .map-canvas {
+    min-height: 450px !important;
+  }
+
+  .app-shell--spacious .map-footnote {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 7px;
+    padding: 11px 14px;
+    line-height: 1.45;
+  }
+
+  .app-shell--spacious .inspector-column {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app-shell--spacious .inspector-column > section:last-child {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 480px) {
+  .app-shell--spacious .sidebar {
+    padding: 16px 14px;
+  }
+
+  .app-shell--spacious .main-content {
+    padding: 16px 13px 18px;
+  }
+
+  .app-shell--spacious .dashboard-heading-copy h1 {
+    font-size: 25px;
+  }
+
+  .app-shell--spacious .dashboard-heading-copy p {
+    max-width: 300px;
+    font-size: 11px;
+  }
+
+  .app-shell--spacious .dashboard-header-actions {
+    gap: 8px;
+  }
+
+  .app-shell--spacious .system-status {
+    font-size: 0;
+  }
+
+  .app-shell--spacious .system-status i {
+    width: 7px;
+    height: 7px;
+  }
+
+  .app-shell--spacious .theme-toggle {
+    width: 40px;
+    padding: 0;
+  }
+
+  .app-shell--spacious .theme-toggle span {
+    display: none;
+  }
+
+  .app-shell--spacious .metric-strip {
+    gap: 8px;
+  }
+
+  .app-shell--spacious .summary-metric {
+    grid-template-columns: 31px minmax(0, 1fr);
+    min-height: 84px;
+    padding: 10px;
+    column-gap: 9px;
+  }
+
+  .app-shell--spacious .summary-metric .metric-icon {
+    width: 31px;
+    height: 31px;
+    flex-basis: 31px;
+  }
+
+  .app-shell--spacious .summary-metric > div:nth-child(2) span {
+    font-size: 9px;
+  }
+
+  .app-shell--spacious .summary-metric > div:nth-child(2) strong {
+    font-size: 16px;
+  }
+
+  .app-shell--spacious .summary-metric .metric-context {
+    font-size: 8px;
+  }
+
+  .app-shell--spacious .map-panel {
+    min-height: 0;
+  }
+
+  .app-shell--spacious .map-frame,
+  .app-shell--spacious .map-frame .map-canvas {
+    min-height: 410px !important;
+  }
+
+  .app-shell--spacious .map-subtitle {
+    display: none;
+  }
+
+  .app-shell--spacious .page-footer {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
+    padding-top: 3px;
+  }
+}
