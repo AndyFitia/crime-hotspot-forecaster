@@ -109,10 +109,15 @@ export function HotspotMap({
 
   useEffect(() => {
     const map = mapRef.current;
+    if (!map) return;
+    map.setView([city.center_lat, city.center_lon], city.default_zoom);
+  }, [city.city, city.center_lat, city.center_lon, city.default_zoom]);
+
+  useEffect(() => {
+    const map = mapRef.current;
     const group = layerGroupRef.current;
     if (!map || !group) return;
 
-    map.setView([city.center_lat, city.center_lon], city.default_zoom);
     group.clearLayers();
 
     if (city.city === "chicago") {
@@ -230,6 +235,61 @@ export function HotspotMap({
     forecastLookup,
     isDemoFallback,
     theme,
+  ]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !selectedAreaId) return;
+
+    let target: L.LatLng | null = null;
+
+    if (city.city === "chicago" && geoJson) {
+      const selectedFeature = geoJson.features.find((feature) => {
+        const properties = feature.properties as ChicagoCommunityAreaProperties;
+        const forecast = findChicagoForecast(
+          properties,
+          forecastLookup,
+          isDemoFallback,
+        );
+
+        return isDemoFallback
+          ? forecast?.area_id === selectedAreaId
+          : normalizeAreaId(properties.area_numbe) ===
+              normalizeAreaId(selectedAreaId);
+      });
+
+      if (selectedFeature) {
+        const bounds = L.geoJSON(selectedFeature).getBounds();
+        if (bounds.isValid()) target = bounds.getCenter();
+      }
+    } else {
+      const selectedForecast = forecasts.find(
+        (item) => item.area_id === selectedAreaId,
+      );
+      if (
+        selectedForecast?.latitude != null &&
+        selectedForecast.longitude != null
+      ) {
+        target = L.latLng(
+          selectedForecast.latitude,
+          selectedForecast.longitude,
+        );
+      }
+    }
+
+    if (target) {
+      map.flyTo(target, map.getZoom(), {
+        animate: true,
+        duration: 0.6,
+      });
+    }
+  }, [
+    city.city,
+    selectedAreaId,
+    geoJson,
+    forecasts,
+    forecastLookup,
+    isDemoFallback,
   ]);
 
   return (
