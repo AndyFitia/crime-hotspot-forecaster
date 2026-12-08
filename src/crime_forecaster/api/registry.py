@@ -209,7 +209,7 @@ class ForecastService:
         self.store.log_predictions(
             city=city,
             model_version=bundle.model_name,
-            records=[f.model_dump(mode="json") for f in forecasts[:25]],
+            records=[forecast.model_dump(mode="json") for forecast in forecasts],
         )
         return bundle, target_period, forecasts
 

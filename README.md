@@ -72,7 +72,15 @@ npm run dev         # React + Vite + Leaflet UI at http://localhost:5173
 ```bash
 uv run crime-ingest --city chicago --synthetic
 uv run crime-train --city chicago --model hist_gradient_boosting_poisson
+uv run dvc repro posthoc_score
 ```
+
+Post-hoc scoring joins logged forecasts to `data/processed/<city>.parquet` and
+writes `data/scoring/<city>/posthoc_scores.csv`. Set `score.city` and
+`score.as_of` in `params.yaml` before running the stage. Weekly targets are
+scored only after the forecast week has ended and the city's configured
+reporting lag has elapsed; for Chicago this is 7 days after the week closes.
+Unmatched actuals remain unscored rather than being treated as zero.
 
 ## Documentation
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): system design, shared schemas, memory constraints, XAI equations

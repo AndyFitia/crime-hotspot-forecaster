@@ -26,3 +26,17 @@ stages:
     metrics:
       - artifacts/models/chicago/metadata.json:
           cache: false
+
+  posthoc_score:
+    cmd: uv run crime-score-predictions --city ${score.city} --as-of ${score.as_of} --output data/scoring/${score.city}/posthoc_scores.csv
+    deps:
+      - data/processed/${score.city}.parquet
+      - data/predictions/${score.city}
+      - src/crime_forecaster/monitoring/scoring.py
+      - src/crime_forecaster/monitoring/store.py
+      - configs/cities/${score.city}.yaml
+    params:
+      - score.city
+      - score.as_of
+    outs:
+      - data/scoring/${score.city}/posthoc_scores.csv

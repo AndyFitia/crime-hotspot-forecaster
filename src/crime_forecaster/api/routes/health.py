@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-import resource
+# import resource
+import psutil #for memory usage on Windows
 import sys
 from pathlib import Path
 
@@ -25,9 +26,15 @@ def _current_memory_rss_mb() -> float:
                 if len(parts) >= 2 and parts[1].isdigit():
                     return round(int(parts[1]) / 1024.0, 2)
 
-    rss_raw = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    if sys.platform == "win32":
+        rss_raw = psutil.Process().memory_info().rss
+    else:
+        import resource
+        
+        rss_raw = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    
     # macOS reports bytes; Linux reports KiB
-    divisor = (1024.0 * 1024.0) if sys.platform == "darwin" else 1024.0
+    divisor = (1024.0 * 1024.0) if sys.platform in ("darwin", "win32") else 1024.0
     return round(rss_raw / divisor, 2)
 
 

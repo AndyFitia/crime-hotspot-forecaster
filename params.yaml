@@ -4,3 +4,7 @@ ingest:
 
 train:
   model_name: "hist_gradient_boosting_poisson"
+
+score:
+  city: "chicago"
+  as_of: "2026-11-30"
