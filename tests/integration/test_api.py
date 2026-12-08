@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 from pathlib import Path
 
@@ -138,6 +139,22 @@ def test_drift_report_endpoint_accepts_paths_and_files(
         "crime_forecaster.api.routes.monitoring.get_settings",
         lambda: Settings(data_dir=tmp_path),
     )
+
+    if importlib.util.find_spec("evidently") is None:
+
+        class _StubEvidentlyReport:
+            def save_html(self, path: str) -> None:
+                Path(path).write_text(
+                    "<html><body>stub drift report</body></html>", encoding="utf-8"
+                )
+
+            def as_dict(self) -> dict[str, object]:
+                return {"metrics": [], "stub": True}
+
+        monkeypatch.setattr(
+            "crime_forecaster.monitoring.drift._create_evidently_report",
+            lambda _ref, _cur, _cols: _StubEvidentlyReport(),
+        )
 
     # 1. JSON body with file paths
     json_resp = client.post(
