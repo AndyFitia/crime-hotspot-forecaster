@@ -14,7 +14,12 @@ from crime_forecaster.core.config import get_city_config, get_settings
 from crime_forecaster.core.contracts import CANONICAL_COLUMNS
 from crime_forecaster.core.logging import configure_logging
 from crime_forecaster.data.base import get_adapter
-from crime_forecaster.data.validation import validate_canonical_dataframe
+from crime_forecaster.data.validation import (
+    WEATHER_COLUMNS,
+    validate_canonical_dataframe,
+    validate_weather_dataframe,
+)
+from crime_forecaster.data.weather import OpenMeteoWeatherClient
 
 logger = logging.getLogger(__name__)
 
@@ -91,6 +96,42 @@ def generate_synthetic_city_dataset(
     return df
 
 
+def generate_synthetic_weather(
+    city: str = "chicago",
+    time_step: str = "week",
+    n_periods: int = 120,
+    start_date: date = date(2024, 1, 1),
+    seed: int = 42,
+) -> pd.DataFrame:
+    rng = np.random.default_rng(seed)
+    base_start = (
+        start_date - timedelta(days=start_date.weekday())
+        if time_step == "week"
+        else start_date.replace(day=1)
+    )
+    rows: list[dict[str, object]] = []
+    for idx in range(n_periods):
+        if time_step == "week":
+            period = base_start + timedelta(days=7 * idx)
+        else:
+            period = (pd.Timestamp(base_start) + pd.DateOffset(months=idx)).date()
+        seasonal = np.sin(2.0 * np.pi * (period.timetuple().tm_yday - 110) / 365.25)
+        temp = round(float(10.0 + 14.0 * seasonal + rng.normal(0.0, 2.0)), 2)
+        precip = round(float(max(0.0, rng.gamma(shape=1.5, scale=8.0))), 2)
+        rows.append(
+            {
+                "city": city,
+                "period_start": period,
+                "time_step": time_step,
+                "temp_mean_c": temp,
+                "precip_sum_mm": precip,
+            }
+        )
+    df = pd.DataFrame(rows)[list(WEATHER_COLUMNS)]
+    validate_weather_dataframe(df, expected_city=city)
+    return df
+
+
 def main() -> None:
     configure_logging()
     parser = argparse.ArgumentParser(description="Ingest city data into Common Schema Parquet.")
@@ -103,6 +144,11 @@ def main() -> None:
         help="Generate deterministic synthetic fixture instead of calling live external API",
     )
     parser.add_argument("--output", default=None, help="Optional custom output Parquet path")
+    parser.add_argument(
+        "--with-weather",
+        action="store_true",
+        help="Also ingest and save aggregated historical weather Parquet",
+    )
     args = parser.parse_args()
 
     settings = get_settings()
@@ -125,6 +171,19 @@ def main() -> None:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     canonical.to_parquet(out_path, index=False)
     logger.info("Saved %d canonical rows to %s", len(canonical), out_path)
+
+    if args.with_weather:
+        if args.synthetic:
+            weather_df = generate_synthetic_weather(city=cfg.city, time_step=cfg.time_step.value)
+        else:
+            weather_df = OpenMeteoWeatherClient(cfg).fetch_and_aggregate(
+                date.fromisoformat(args.start),
+                date.fromisoformat(args.end),
+            )
+        validate_weather_dataframe(weather_df, expected_city=cfg.city)
+        weather_path = out_path.with_name(f"{out_path.stem}_weather.parquet")
+        weather_df.to_parquet(weather_path, index=False)
+        logger.info("Saved %d weather rows to %s", len(weather_df), weather_path)
 
 
 if __name__ == "__main__":

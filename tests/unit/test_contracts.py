@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 
+import httpx
 import pandas as pd
 import pytest
 
 from crime_forecaster.core.config import get_city_config, load_city_configs
+from crime_forecaster.core.contracts import CityConfig, TimeStep
 from crime_forecaster.core.exceptions import CityNotFoundError, SchemaDriftError
+from crime_forecaster.data.adapters.socrata import SocrataAdapter
 from crime_forecaster.data.base import get_adapter
 from crime_forecaster.data.validation import (
     validate_canonical_dataframe,
@@ -51,6 +55,46 @@ def test_la_ucr_to_nibrs_schema_drift_fails_loudly() -> None:
             expected_columns=["community_area", "date", "primary_type"],
             city="los_angeles",
         )
+
+
+def test_la_socrata_ucr_to_nibrs_api_payload_fails_loudly(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    la_cfg = CityConfig(
+        city="los_angeles",
+        display_name="Los Angeles, USA",
+        country_code="US",
+        adapter="socrata",
+        source_url="https://data.lacity.org/resource/2nrs-mtv8.json",
+        area_unit="LAPD Area",
+        area_field="area",
+        date_field="date_occ",
+        category_field="crm_cd_desc",
+        time_step=TimeStep.WEEK,
+        reporting_lag_days=7,
+        category_map="configs/maps/chicago_iucr.csv",
+        center_lat=34.0522,
+        center_lon=-118.2437,
+        ethical_caveat="Test LA schema drift fixture.",
+    )
+    nibrs_payload = [
+        {
+            "nibrs_area_code": "1",
+            "nibrs_incident_ts": "2024-03-08T10:00:00",
+            "nibrs_offense": "THEFT",
+        }
+    ]
+    transport = httpx.MockTransport(lambda _req: httpx.Response(200, json=nibrs_payload))
+    orig_client = httpx.Client
+    monkeypatch.setattr(
+        httpx,
+        "Client",
+        lambda **kwargs: orig_client(transport=transport, **kwargs),
+    )
+
+    adapter = SocrataAdapter(la_cfg)
+    with pytest.raises(SchemaDriftError, match="Source schema drift detected"):
+        adapter.fetch_raw(date(2024, 3, 1), date(2024, 3, 10), use_cache=False)
 
 
 def test_ethics_pii_column_is_blocked() -> None:

@@ -1,0 +1,5 @@
+outs:
+- md5: 0eee260caf07c8be1cf77609b7fd231d
+  size: 7816
+  hash: md5
+  path: chicago_weather.parquet
