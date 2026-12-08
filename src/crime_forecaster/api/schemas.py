@@ -86,3 +86,18 @@ class ExplainResponse(BaseModel):
 class MonitoringResponse(BaseModel):
     status: MonitoringStatus
     p_values: dict[str, float]
+
+
+class DriftReportRequest(BaseModel):
+    type: Literal["predictions", "processed"]
+    reference_file: str
+    current_file: str
+
+
+class DriftReportResponse(BaseModel):
+    type: Literal["predictions", "processed"]
+    html_report: str
+    json_summary: str
+    reference_file: str
+    current_file: str
+    summary: dict[str, object]

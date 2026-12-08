@@ -2,14 +2,21 @@
 
 from __future__ import annotations
 
+import json
 import logging
+import tempfile
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any, Literal, TypedDict, cast
+from uuid import uuid4
 
 import pandas as pd
 from scipy.stats import ks_2samp
+from starlette.datastructures import UploadFile
 
 logger = logging.getLogger(__name__)
+
+ReportType = Literal["predictions", "processed"]
 
 
 def compute_feature_drift_share(
@@ -58,3 +65,197 @@ def compute_feature_drift_share(
             logger.info("Evidently not installed; skipping HTML report export.")
 
     return drift_share, p_values
+
+
+class DriftReportResult(TypedDict):
+    type: ReportType
+    html_report: str
+    json_summary: str
+    reference_file: str
+    current_file: str
+    summary: dict[str, object]
+
+
+def _create_evidently_report(
+    reference_df: pd.DataFrame,
+    current_df: pd.DataFrame,
+    feature_columns: Sequence[str],
+) -> Any:
+    try:
+        from evidently.metric_preset import DataDriftPreset
+        from evidently.report import Report
+    except ImportError:
+        try:
+            from evidently import Report  # type: ignore[no-redef,attr-defined]
+            from evidently.presets import DataDriftPreset  # type: ignore[no-redef,import-not-found]
+        except ImportError as exc:
+            raise ImportError("Evidently is required to create drift reports") from exc
+
+    report = Report(metrics=[DataDriftPreset()])
+    result = report.run(
+        current_data=current_df[list(feature_columns)],
+        reference_data=reference_df[list(feature_columns)],
+    )
+    return result if result is not None else report
+
+
+def _resolve_input_file(data_dir: Path, report_type: ReportType, file_name: str) -> Path:
+    data_dir = data_dir.resolve()
+    base_dir = data_dir / report_type
+    candidate = Path(file_name)
+    if not candidate.is_absolute():
+        candidate = base_dir / candidate
+    candidate = candidate.resolve()
+
+    if not candidate.is_relative_to(base_dir.resolve()):
+        raise ValueError(f"File must be under data/{report_type}/")
+    if not candidate.is_file():
+        raise FileNotFoundError(f"Comparison file not found: {file_name}")
+    return candidate
+
+
+def _load_comparison_file(path: Path, report_type: ReportType) -> pd.DataFrame:
+    suffix = path.suffix.lower()
+    if report_type == "predictions" and suffix == ".jsonl":
+        return pd.read_json(path, lines=True)
+    if suffix == ".parquet":
+        return pd.read_parquet(path)
+    if suffix == ".csv":
+        return pd.read_csv(path)
+    if suffix == ".json":
+        return pd.read_json(path)
+    raise ValueError(
+        f"Unsupported {report_type} file format '{suffix}'. "
+        "Use .jsonl for predictions or .parquet, .csv, or .json for processed data."
+    )
+
+
+async def _save_upload(
+    upload: UploadFile,
+    report_type: ReportType,
+    directory: Path,
+) -> Path:
+    suffix = Path(upload.filename or "").suffix.lower()
+    allowed = (
+        {".jsonl", ".json"}
+        if report_type == "predictions"
+        else {
+            ".parquet",
+            ".csv",
+            ".json",
+        }
+    )
+    if suffix not in allowed:
+        raise ValueError(f"Unsupported uploaded {report_type} file format '{suffix}'")
+
+    directory.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(
+        mode="wb",
+        suffix=suffix,
+        prefix=f"{report_type}_",
+        dir=directory,
+        delete=False,
+    ) as tmp:
+        temp_path = Path(tmp.name)
+        while True:
+            chunk = await upload.read(1024 * 1024)
+            if not chunk:
+                break
+            tmp.write(chunk)
+    return temp_path
+
+
+def _prediction_columns(df: pd.DataFrame) -> list[str]:
+    preferred = [
+        "predicted_count",
+        "lower_bound",
+        "upper_bound",
+        "previous_period_count",
+        "delta_pct",
+        "latency_ms",
+    ]
+    return [column for column in preferred if column in df.columns]
+
+
+async def _resolve_or_save_input(
+    source: str | UploadFile,
+    data_dir: Path,
+    report_type: ReportType,
+    report_dir: Path,
+    temp_paths: list[Path],
+) -> tuple[Path, str]:
+    if isinstance(source, UploadFile):
+        saved_path = await _save_upload(source, report_type, report_dir)
+        temp_paths.append(saved_path)
+        return saved_path, source.filename or saved_path.name
+    if isinstance(source, str):
+        resolved_path = _resolve_input_file(data_dir, report_type, source)
+        return resolved_path, resolved_path.name
+    raise ValueError("Each comparison input must be either a file path string or an uploaded file")
+
+
+async def create_drift_report(
+    data_dir: Path,
+    report_type: str,
+    reference_file: str | UploadFile,
+    current_file: str | UploadFile,
+) -> DriftReportResult:
+    """Compare two files and save Evidently HTML and JSON reports."""
+    if report_type not in {"predictions", "processed"}:
+        raise ValueError("type must be either 'predictions' or 'processed'")
+    typed_report_type = cast(ReportType, report_type)
+
+    report_dir = data_dir / typed_report_type / "Report"
+    report_dir.mkdir(parents=True, exist_ok=True)
+
+    temp_paths: list[Path] = []
+    try:
+        reference_path, reference_label = await _resolve_or_save_input(
+            reference_file, data_dir, typed_report_type, report_dir, temp_paths
+        )
+        current_path, current_label = await _resolve_or_save_input(
+            current_file, data_dir, typed_report_type, report_dir, temp_paths
+        )
+
+        reference_df = _load_comparison_file(reference_path, typed_report_type)
+        current_df = _load_comparison_file(current_path, typed_report_type)
+        if typed_report_type == "predictions":
+            columns = _prediction_columns(reference_df)
+            columns = [column for column in columns if column in current_df.columns]
+        else:
+            columns = sorted(set(reference_df.columns).intersection(current_df.columns))
+
+        numeric_columns = [
+            column
+            for column in columns
+            if pd.api.types.is_numeric_dtype(reference_df[column])
+            and pd.api.types.is_numeric_dtype(current_df[column])
+            and reference_df[column].dropna().size >= 2
+            and current_df[column].dropna().size >= 2
+        ]
+        if not numeric_columns:
+            raise ValueError("No shared numeric columns are available for drift comparison")
+
+        report_name = f"drift_report_{uuid4().hex}"
+        html_path = report_dir / f"{report_name}.html"
+        json_path = report_dir / f"{report_name}.json"
+
+        report = _create_evidently_report(reference_df, current_df, numeric_columns)
+        report.save_html(str(html_path))
+        summary = report.as_dict() if hasattr(report, "as_dict") else report.dict()
+        json_path.write_text(json.dumps(summary, default=str), encoding="utf-8")
+    finally:
+        for temp_path in temp_paths:
+            temp_path.unlink(missing_ok=True)
+
+    data_dir = data_dir.resolve()
+    html_relative = html_path.resolve().relative_to(data_dir).as_posix()
+    json_relative = json_path.resolve().relative_to(data_dir).as_posix()
+    return {
+        "type": typed_report_type,
+        "html_report": html_relative,
+        "json_summary": json_relative,
+        "reference_file": reference_label,
+        "current_file": current_label,
+        "summary": summary,
+    }
