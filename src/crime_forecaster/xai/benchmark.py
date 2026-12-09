@@ -48,14 +48,14 @@ def benchmark_xai_audit(
         row = source_row.to_frame().T
         x = row[list(NUMERIC_FEATURE_COLUMNS)].iloc[0].to_numpy(dtype=float)
 
-        def predict_fn(values: np.ndarray) -> float:
-            probe = row[list(ALL_FEATURE_COLUMNS)].copy()
+        def predict_fn(values: np.ndarray, row_frame: pd.DataFrame = row) -> float:
+            probe = row_frame[list(ALL_FEATURE_COLUMNS)].copy()
             for index, column in enumerate(NUMERIC_FEATURE_COLUMNS):
                 probe[column] = float(values[index])
             return float(np.clip(model.predict(probe)[0], 0.0, None))
 
-        def explain_fn(values: np.ndarray) -> np.ndarray:
-            probe = row[list(ALL_FEATURE_COLUMNS)].copy()
+        def explain_fn(values: np.ndarray, row_frame: pd.DataFrame = row) -> np.ndarray:
+            probe = row_frame[list(ALL_FEATURE_COLUMNS)].copy()
             for index, column in enumerate(NUMERIC_FEATURE_COLUMNS):
                 probe[column] = float(values[index])
             contributions = explain_numeric_features(

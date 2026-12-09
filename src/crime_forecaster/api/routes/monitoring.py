@@ -115,7 +115,11 @@ async def generate_drift_report(request: Request) -> DriftReportResponse:
     async def resolve_input(source: str | UploadFile) -> tuple[Path, str]:
         if isinstance(source, UploadFile):
             suffix = Path(source.filename or "").suffix.lower()
-            allowed = {".jsonl", ".json"} if report_type == "predictions" else {".parquet", ".csv", ".json"}
+            allowed = (
+                {".jsonl", ".json"}
+                if report_type == "predictions"
+                else {".parquet", ".csv", ".json"}
+            )
             if suffix not in allowed:
                 raise ValueError(f"Unsupported uploaded {report_type} file format '{suffix}'")
             with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as temp_file:
