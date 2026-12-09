@@ -43,11 +43,14 @@ def test_drift_cli_builds_report_and_prints_policy_json(
         ),
     )
 
-    class StubReport:
-        def save_html(self, path: str) -> None:
-            Path(path).write_text("<html>offline report</html>", encoding="utf-8")
+    def stub_compute_drift_share(
+        _reference_df, _current_df, _feature_columns, html_report_path: Path
+    ) -> tuple[float, dict[str, float]]:
+        html_report_path.parent.mkdir(parents=True, exist_ok=True)
+        html_report_path.write_text("<html>offline report</html>", encoding="utf-8")
+        return 0.25, {"incident_count": 0.01}
 
-    monkeypatch.setattr(drift, "_create_evidently_report", lambda *_args: StubReport())
+    monkeypatch.setattr(drift, "compute_feature_drift_share", stub_compute_drift_share)
     monkeypatch.setattr(
         sys,
         "argv",
