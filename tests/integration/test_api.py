@@ -137,7 +137,7 @@ def test_drift_report_endpoint_accepts_paths_and_files(
 
     monkeypatch.setattr(
         "crime_forecaster.api.routes.monitoring.get_settings",
-        lambda: Settings(data_dir=tmp_path),
+        lambda: Settings(data_dir=tmp_path, artifacts_dir=tmp_path),
     )
 
     if importlib.util.find_spec("evidently") is None:
@@ -166,8 +166,9 @@ def test_drift_report_endpoint_accepts_paths_and_files(
     assert json_body["type"] == "predictions"
     assert json_body["reference_file"] == "ref.jsonl"
     assert json_body["current_file"] == "cur.jsonl"
-    assert (tmp_path / json_body["html_report"]).is_file()
-    assert (tmp_path / json_body["json_summary"]).is_file()
+    reports_dir = tmp_path / "reports"
+    assert (reports_dir / Path(json_body["html_report"]).name).is_file()
+    assert (reports_dir / Path(json_body["json_summary"]).name).is_file()
     assert isinstance(json_body["summary"], dict)
 
     # 2. Multipart form with uploaded files
@@ -183,7 +184,7 @@ def test_drift_report_endpoint_accepts_paths_and_files(
     upload_body = upload_resp.json()
     assert upload_body["reference_file"] == "ref_up.jsonl"
     assert upload_body["current_file"] == "cur_up.jsonl"
-    assert (tmp_path / upload_body["html_report"]).is_file()
+    assert (reports_dir / Path(upload_body["html_report"]).name).is_file()
 
     # 3. Mixed input: one uploaded file + one path string
     mixed_resp = client.post(

@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import numpy as np
+import pandas as pd
 import pytest
 
+from crime_forecaster.features.builder import ALL_FEATURE_COLUMNS, NUMERIC_FEATURE_COLUMNS
 from crime_forecaster.xai.audit import (
     audit_explanation,
     compute_fidelity,
@@ -12,6 +14,7 @@ from crime_forecaster.xai.audit import (
     compute_trust_score,
     normalize_attribution_distribution,
 )
+from crime_forecaster.xai.benchmark import benchmark_xai_audit
 
 
 def test_zero_attribution_vector_never_produces_nan() -> None:
@@ -70,3 +73,38 @@ def test_compute_fidelity_stays_bounded() -> None:
         baseline_values=base,
     )
     assert 0.0 <= f <= 1.0
+
+
+def test_benchmark_xai_audit_summarizes_sampled_rows() -> None:
+    class LinearModel:
+        def predict(self, frame) -> np.ndarray:
+            weights = np.arange(1, len(NUMERIC_FEATURE_COLUMNS) + 1, dtype=float)
+            return frame[list(NUMERIC_FEATURE_COLUMNS)].to_numpy(dtype=float) @ weights
+
+    rows = []
+    for row_idx in range(5):
+        row = {
+            column: float(row_idx + idx + 1)
+            for idx, column in enumerate(NUMERIC_FEATURE_COLUMNS)
+        }
+        row.update({"area_id": str(row_idx), "crime_family": "property"})
+        rows.append(row)
+    test_rows = pd.DataFrame(rows, columns=ALL_FEATURE_COLUMNS)
+    means = test_rows[list(NUMERIC_FEATURE_COLUMNS)].mean().to_numpy(dtype=float)
+    stds = test_rows[list(NUMERIC_FEATURE_COLUMNS)].std(ddof=0).to_numpy(dtype=float)
+
+    result = benchmark_xai_audit(
+        model=LinearModel(),
+        test_rows=test_rows,
+        feature_means=means,
+        feature_stds=stds,
+        n_samples=3,
+        audit_config={"n_perturbations": 5},
+    )
+
+    assert result["n_samples"] == 3
+    for metric in ("robustness", "fidelity", "trust_score"):
+        assert 0.0 <= result[f"{metric}_mean"] <= 1.0
+        assert 0.0 <= result[f"{metric}_std"] <= 1.0
+    assert 0.0 <= result["certified_pct"] <= 100.0
+    assert result["mean_latency_ms"] >= 0.0

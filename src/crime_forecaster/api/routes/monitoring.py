@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import tempfile
+from pathlib import Path
+
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import ValidationError
 from starlette.datastructures import UploadFile
@@ -107,12 +110,42 @@ async def generate_drift_report(request: Request) -> DriftReportResponse:
         current_file = raw_cur.strip() if isinstance(raw_cur, str) else raw_cur
 
     settings = get_settings()
+    temp_paths: list[Path] = []
+
+    async def resolve_input(source: str | UploadFile) -> tuple[Path, str]:
+        if isinstance(source, UploadFile):
+            suffix = Path(source.filename or "").suffix.lower()
+            allowed = {".jsonl", ".json"} if report_type == "predictions" else {".parquet", ".csv", ".json"}
+            if suffix not in allowed:
+                raise ValueError(f"Unsupported uploaded {report_type} file format '{suffix}'")
+            with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as temp_file:
+                temp_path = Path(temp_file.name)
+                temp_paths.append(temp_path)
+                while chunk := await source.read(1024 * 1024):
+                    temp_file.write(chunk)
+            return temp_path, source.filename or temp_path.name
+
+        base_dir = (settings.data_dir / report_type).resolve()
+        candidate = Path(source)
+        if not candidate.is_absolute():
+            candidate = base_dir / candidate
+        candidate = candidate.resolve()
+        if not candidate.is_relative_to(base_dir):
+            raise ValueError(f"File must be under data/{report_type}/")
+        if not candidate.is_file():
+            raise FileNotFoundError(f"Comparison file not found: {source}")
+        return candidate, candidate.name
+
     try:
-        result = await create_drift_report(
-            data_dir=settings.data_dir,
+        reference_path, reference_label = await resolve_input(reference_file)
+        current_path, current_label = await resolve_input(current_file)
+        result = create_drift_report(
             report_type=report_type,
-            reference_file=reference_file,
-            current_file=current_file,
+            reference_file=reference_path,
+            current_file=current_path,
+            reference_label=reference_label,
+            current_label=current_label,
+            output_dir=settings.artifacts_dir / "reports",
         )
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -120,5 +153,8 @@ async def generate_drift_report(request: Request) -> DriftReportResponse:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except ImportError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+    finally:
+        for temp_path in temp_paths:
+            temp_path.unlink(missing_ok=True)
 
     return DriftReportResponse(**result)
