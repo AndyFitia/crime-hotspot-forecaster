@@ -133,9 +133,7 @@ def main() -> None:
     if not model_path.is_file():
         parser.error(f"Trained model not found: {model_path}; train the city model first")
 
-    featured = build_features(
-        pd.read_parquet(data_path), country_code=city_config.country_code
-    )
+    featured = build_features(pd.read_parquet(data_path), country_code=city_config.country_code)
     split_config = pipeline_config["temporal_split"]
     splits = temporal_train_val_test_split(
         featured,

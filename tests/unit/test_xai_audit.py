@@ -84,8 +84,7 @@ def test_benchmark_xai_audit_summarizes_sampled_rows() -> None:
     rows = []
     for row_idx in range(5):
         row = {
-            column: float(row_idx + idx + 1)
-            for idx, column in enumerate(NUMERIC_FEATURE_COLUMNS)
+            column: float(row_idx + idx + 1) for idx, column in enumerate(NUMERIC_FEATURE_COLUMNS)
         }
         row.update({"area_id": str(row_idx), "crime_family": "property"})
         rows.append(row)
