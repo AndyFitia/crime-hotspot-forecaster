@@ -1,6 +1,6 @@
 # GitHub Issues Backlog (Phases 1-3)
 
-Suggested GitHub Issues organized by milestone and member assignment.
+Reference draft of planned issues organized by milestone and member assignment. **GitHub Issues** (paired with Milestones and the Project board) is the live source of truth for active task instructions, acceptance criteria, and review feedback; update an open Issue directly whenever scope changes during a phase.
 
 ## Milestone: Phase 1 - Chicago End-to-End Baseline
 
@@ -49,13 +49,27 @@ Suggested GitHub Issues organized by milestone and member assignment.
 
 ---
 
-## Milestone: Phase 2 - Boosting Models & ICAI 2026 XAI Audit
+## Milestone: Phase 2 - Model Tuning, Weather Features, XAI Audit & Production Serving
 
-- `[M1]` Add Open-Meteo historical weather enrichment + LA UCR->NIBRS schema-drift CI fixture
-- `[M2]` Compare Poisson / RF / HistGradientBoosting / XGBoost in MLflow and beat `7.89` MAE on 2026 test set
-- `[M3]` Add TreeSHAP + LIME comparison and generate ICAI 2026 Trust Score table ($R$, $F$, $T$) across models
-- `[M4]` Load promoted MLflow/DVC artifacts in FastAPI + add response caching on `/forecast` and `/explain`
-- `[M5]` Add crime-family filter, uncertainty interval display, and XAI Trust Gauge polish
+- `[M1]` Finalize Open-Meteo weather enrichment & LA UCR->NIBRS schema-drift CI fixture
+  - [ ] Review and verify historical weather ingestion (`temp_mean_c`, `precip_sum_mm`) producing `data/processed/chicago_weather.parquet` tracked via DVC (`dvc push` to DagsHub)
+  - [ ] Ensure weather features join cleanly by period/city without temporal leakage and document missing-value handling
+  - [ ] Add a Los Angeles UCR -> NIBRS schema-drift fixture test in CI under `tests/`
+- `[M2]` Tune and compare forecasting models in MLflow with weather features
+  - [ ] Compare `PoissonRegressor`, `RandomForestRegressor`, `HistGradientBoostingRegressor(loss="poisson")`, and `XGBRegressor(objective="count:poisson")` (`xgboost_poisson`) on the temporal split
+  - [ ] Benchmark runs with Member 1's weather features (`temp_mean_c`, `precip_sum_mm`) against the `7.89` area-week MAE baseline on the 2026 test set
+  - [ ] Push the winning `artifacts/models/chicago/model.pkl` via DVC (`dvc push`) and export comparison metrics for evaluation
+- `[M3]` Expand XAI audit (TreeSHAP + LIME) and stabilize benchmark & drift workflows
+  - [ ] Add TreeSHAP and LIME comparison alongside existing explainers in `src/crime_forecaster/xai/`
+  - [ ] Fix `crime_forecaster.xai.benchmark` reliability and latency/fidelity reporting, and generate the ICAI 2026 Trust Score comparison table ($R$, $F$, $T$) under `artifacts/reports/`
+  - [ ] Ensure Evidently drift reports execute cleanly through reproducible CLI/config entry points
+- `[M4]` Serve real DVC model artifacts in production and migrate deployment to Azure Container Apps
+  - [ ] Pull or package DVC-tracked production artifacts (`data/processed/chicago.parquet`, `artifacts/models/chicago/model.pkl`) so live `/api/v1/forecast` and `/api/v1/explain` return real predictions (`is_demo_fallback: false`) instead of synthetic fallback
+  - [ ] Add lightweight in-memory response caching on `/api/v1/forecast` and `/api/v1/explain`, and verify configurable `CORS_ORIGINS` handling
+  - [ ] Migrate API hosting from Render to Microsoft Azure Container Apps backed by Azure Container Registry (ACR), updating deployment config and `.github/workflows/cd-deploy.yml` while keeping images lean for fast cold starts and resource efficiency
+- `[M5]` Polish frontend dashboard filters, intervals, and live XAI audit views
+  - [ ] Add crime-family filtering and forecast-vs-previous-week comparison with 95% prediction intervals in the React dashboard (`CityRiskMapPanel.tsx` and supporting inspector panels)
+  - [ ] Polish the XAI Trust Score display (`XaiTrustPanel.tsx`) and validate end-to-end against the real-model production API (`is_demo_fallback: false`)
 
 ---
 
@@ -64,5 +78,5 @@ Suggested GitHub Issues organized by milestone and member assignment.
 - `[M1]` Build and DVC-version adapters for San Francisco, London Met (`police.uk`), Toronto, and Madagascar (`ACLED`)
 - `[M2]` Run portability experiments: 5-place baseline comparison, Direct Transfer (Chicago -> SF), Learning Curve (4..52 weeks)
 - `[M3]` Replay 4 drift case studies in Evidently (2024->2025 gradual, 2020 COVID sudden, LA schema drift, Summer/Winter seasonality) and wire retrain trigger
-- `[M4]` Verify multi-city lazy loading stays < 400 MB RSS on Render + finalize `.github/workflows/weekly-mlops-loop.yml`
+- `[M4]` Verify multi-city lazy loading stays fast and memory-efficient on Azure Container Apps + finalize `.github/workflows/weekly-mlops-loop.yml`
 - `[M5]` Add GeoJSON boundaries for all 5 locations, Madagascar ACLED caveat banner, and Monitoring & Drift report viewer
