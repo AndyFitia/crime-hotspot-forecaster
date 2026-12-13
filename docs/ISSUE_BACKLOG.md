@@ -51,25 +51,47 @@ Reference draft of planned issues organized by milestone and member assignment. 
 
 ## Milestone: Phase 2 - Model Tuning, Weather Features, XAI Audit & Production Serving
 
-- `[M1]` Finalize Open-Meteo weather enrichment & LA UCR->NIBRS schema-drift CI fixture
-  - [ ] Review and verify historical weather ingestion (`temp_mean_c`, `precip_sum_mm`) producing `data/processed/chicago_weather.parquet` tracked via DVC (`dvc push` to DagsHub)
-  - [ ] Ensure weather features join cleanly by period/city without temporal leakage and document missing-value handling
-  - [ ] Add a Los Angeles UCR -> NIBRS schema-drift fixture test in CI under `tests/`
-- `[M2]` Tune and compare forecasting models in MLflow with weather features
-  - [ ] Compare `PoissonRegressor`, `RandomForestRegressor`, `HistGradientBoostingRegressor(loss="poisson")`, and `XGBRegressor(objective="count:poisson")` (`xgboost_poisson`) on the temporal split
-  - [ ] Benchmark runs with Member 1's weather features (`temp_mean_c`, `precip_sum_mm`) against the `7.89` area-week MAE baseline on the 2026 test set
-  - [ ] Push the winning `artifacts/models/chicago/model.pkl` via DVC (`dvc push`) and export comparison metrics for evaluation
-- `[M3]` Expand XAI audit (TreeSHAP + LIME) and stabilize benchmark & drift workflows
+### `[M1] Open-Meteo weather enrichment and LA UCR->NIBRS schema-drift CI fixture`
+- **Assignee**: Member 1 (Data)
+- **Labels**: `stage-1-data`, `phase-2`
+- **Checklist**:
+  - [ ] Implement historical weather ingestion (`temp_mean_c`, `precip_sum_mm`) via `crime-ingest-weather` producing `data/processed/chicago_weather.parquet`
+  - [ ] Wire `ingest_chicago_weather` as a reproducible stage in `dvc.yaml` (`dvc repro` + `dvc push` to DagsHub) instead of manual `dvc add`
+  - [ ] Add offline unit tests for weather aggregation/validation (`MockTransport`) and a Los Angeles UCR -> NIBRS schema-drift fixture test in CI under `tests/`
+
+### `[M2] Tune and compare forecasting models in MLflow with weather features`
+- **Assignee**: Member 2 (Modeling)
+- **Labels**: `stage-2-train`, `stage-3-mlflow`, `phase-2`
+- **Checklist**:
+  - [ ] Join Member 1's weather features (`temp_mean_c`, `precip_sum_mm`) cleanly without temporal leakage in `src/crime_forecaster/features/builder.py`
+  - [ ] Add `xgboost_poisson` (`XGBRegressor(objective="count:poisson")`) and compare `PoissonRegressor`, `RandomForestRegressor`, `HistGradientBoostingRegressor(loss="poisson")`, and `XGBRegressor` on the temporal split in MLflow
+  - [ ] Benchmark runs with and without weather features against the `7.89` area-week MAE baseline on the 2026 test set
+  - [ ] Push the winning `artifacts/models/chicago/model.pkl` via DVC (`dvc push`) and commit updated `metadata.json`
+
+### `[M3] Expand XAI audit (TreeSHAP + LIME) and stabilize benchmark and drift workflows`
+- **Assignee**: Member 3 (XAI & Monitoring)
+- **Labels**: `stage-9-monitor`, `xai`, `phase-2`
+- **Checklist**:
   - [ ] Add TreeSHAP and LIME comparison alongside existing explainers in `src/crime_forecaster/xai/`
-  - [ ] Fix `crime_forecaster.xai.benchmark` reliability and latency/fidelity reporting, and generate the ICAI 2026 Trust Score comparison table ($R$, $F$, $T$) under `artifacts/reports/`
+  - [ ] Stabilize `crime_forecaster.xai.benchmark` and generate the ICAI 2026 Trust Score comparison table ($R$, $F$, $T$, and latency) across candidate models under `artifacts/reports/`
   - [ ] Ensure Evidently drift reports execute cleanly through reproducible CLI/config entry points
-- `[M4]` Serve real DVC model artifacts in production and migrate deployment to Azure Container Apps
-  - [ ] Pull or package DVC-tracked production artifacts (`data/processed/chicago.parquet`, `artifacts/models/chicago/model.pkl`) so live `/api/v1/forecast` and `/api/v1/explain` return real predictions (`is_demo_fallback: false`) instead of synthetic fallback
+
+### `[M4] Serve real DVC model artifacts in production and migrate deployment to Azure Container Apps`
+- **Assignee**: Member 4 (API & DevOps)
+- **Labels**: `stage-5-api`, `stage-6-cicd`, `stage-7-docker`, `stage-8-deploy`, `phase-2`
+- **Checklist**:
+  - [ ] Deliver DVC-tracked production artifacts (`data/processed/chicago.parquet`, `artifacts/models/chicago/model.pkl`) into the serving container so live `/api/v1/forecast` and `/api/v1/explain` return real predictions (`is_demo_fallback: false`)
   - [ ] Add lightweight in-memory response caching on `/api/v1/forecast` and `/api/v1/explain`, and verify configurable `CORS_ORIGINS` handling
-  - [ ] Migrate API hosting from Render to Microsoft Azure Container Apps backed by Azure Container Registry (ACR), updating deployment config and `.github/workflows/cd-deploy.yml` while keeping images lean for fast cold starts and resource efficiency
-- `[M5]` Polish frontend dashboard filters, intervals, and live XAI audit views
-  - [ ] Add crime-family filtering and forecast-vs-previous-week comparison with 95% prediction intervals in the React dashboard (`CityRiskMapPanel.tsx` and supporting inspector panels)
-  - [ ] Polish the XAI Trust Score display (`XaiTrustPanel.tsx`) and validate end-to-end against the real-model production API (`is_demo_fallback: false`)
+  - [ ] Migrate API hosting from Render to Microsoft Azure Container Apps backed by Azure Container Registry (ACR)
+  - [ ] Update deployment manifests and `.github/workflows/cd-deploy.yml` for automated builds and deploys from `main` while keeping container footprints lean
+
+### `[M5] Polish frontend dashboard filters, intervals, and live XAI audit views`
+- **Assignee**: Member 5 (Frontend)
+- **Labels**: `frontend`, `phase-2`
+- **Checklist**:
+  - [ ] Add crime-family filtering (`all`, `violent`, `property`, `vehicle`, `drugs`, `public_order`) wired to `GET /api/v1/forecast`
+  - [ ] Display forecast-vs-previous-week deltas and 95% prediction intervals clearly across map tooltips and inspector panels
+  - [ ] Polish `XaiTrustPanel.tsx` and validate end-to-end against the real-model production API (`is_demo_fallback: false`)
 
 ---
 
