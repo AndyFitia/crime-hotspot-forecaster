@@ -12,6 +12,19 @@ stages:
       - ingest.end_date
     outs:
       - data/processed/chicago.parquet
+  
+  ingest_chicago_weather:
+    cmd: uv run crime-ingest-weather --city chicago --start ${ingest.start_date} --end ${ingest.end_date}
+    deps:
+      - src/crime_forecaster/data/weather.py
+      - src/crime_forecaster/data/http.py
+      - src/crime_forecaster/data/validation.py
+      - configs/cities/chicago.yaml
+    params:
+      - ingest.start_date
+      - ingest.end_date
+    outs:
+      - data/processed/chicago_weather.parquet
 
   train_chicago:
     cmd: uv run crime-train --city chicago --model ${train.model_name}

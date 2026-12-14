@@ -28,6 +28,14 @@ FORBIDDEN_PII_COLUMNS: frozenset[str] = frozenset(
     }
 )
 
+WEATHER_COLUMNS: tuple[str, ...] = (
+    "city",
+    "period_start",
+    "time_step",
+    "temp_mean_c",
+    "precip_sum_mm",
+)
+
 
 def validate_raw_source_schema(
     df: pd.DataFrame,
@@ -86,6 +94,35 @@ def validate_canonical_dataframe(df: pd.DataFrame, expected_city: str | None = N
     unknown_steps = set(df["time_step"].unique()) - valid_steps
     if unknown_steps:
         raise SchemaDriftError(f"Invalid time_step values: {sorted(unknown_steps)}")
+
+    if expected_city is not None:
+        cities = set(df["city"].unique())
+        if cities != {expected_city}:
+            raise SchemaDriftError(
+                f"Expected city='{expected_city}' only, but found cities={sorted(cities)}"
+            )
+
+
+def validate_weather_dataframe(df: pd.DataFrame, expected_city: str | None = None) -> None:
+    missing_cols = [c for c in WEATHER_COLUMNS if c not in df.columns]
+    if missing_cols:
+        raise SchemaDriftError(f"Weather DataFrame missing required columns: {missing_cols}")
+
+    if df.empty:
+        return
+
+    null_counts = df[list(WEATHER_COLUMNS)].isna().sum()
+    cols_with_nulls = null_counts[null_counts > 0].to_dict()
+    if cols_with_nulls:
+        raise SchemaDriftError(f"Weather DataFrame contains null values: {cols_with_nulls}")
+
+    if (df["precip_sum_mm"] < 0).any():
+        raise SchemaDriftError("Weather DataFrame contains negative precip_sum_mm values.")
+
+    valid_steps = {ts.value for ts in TimeStep}
+    unknown_steps = set(df["time_step"].unique()) - valid_steps
+    if unknown_steps:
+        raise SchemaDriftError(f"Invalid weather time_step values: {sorted(unknown_steps)}")
 
     if expected_city is not None:
         cities = set(df["city"].unique())
