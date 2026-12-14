@@ -12,6 +12,13 @@ scripts/
 mlruns/
 mlartifacts/
 data/raw/
+data/processed/*.parquet
+data/predictions/*.jsonl
+artifacts/reports/
+artifacts/models/**/*.pkl
+.dvc/config.local
+.dvc/cache/
+.dvc/tmp/
 tests/
 .env
 *.md
