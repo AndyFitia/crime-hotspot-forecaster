@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import pytest
@@ -106,27 +105,7 @@ def test_forecast_writes_records_to_prediction_store(
     assert (df["model_version"] == body["model_name"]).all()
 
 
-def _write_sample_predictions_jsonl(path: Path, counts: list[float]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    lines = [
-        json.dumps(
-            {
-                "area_id": str(idx),
-                "predicted_count": val,
-                "lower_bound": max(0.0, val - 2.0),
-                "upper_bound": val + 2.0,
-                "previous_period_count": val,
-                "delta_pct": 0.0,
-            }
-        )
-        for idx, val in enumerate(counts, start=1)
-    ]
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-
-
-def test_drift_report_endpoint_is_not_exposed(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_drift_report_endpoint_is_not_exposed() -> None:
     response = client.post(
         "/api/v1/monitoring/drift-report",
         json={"type": "predictions", "reference_file": "ref.jsonl", "current_file": "cur.jsonl"},

@@ -7,15 +7,11 @@ import json
 import logging
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Literal, TypedDict, cast
-from uuid import uuid4
 
 import pandas as pd
 from scipy.stats import ks_2samp
 
 logger = logging.getLogger(__name__)
-
-ReportType = Literal["predictions", "processed"]
 
 
 def compute_feature_drift_share(
@@ -64,118 +60,6 @@ def compute_feature_drift_share(
             logger.info("Evidently not installed; skipping HTML report export.")
 
     return drift_share, p_values
-
-
-class DriftReportResult(TypedDict):
-    type: ReportType
-    html_report: str
-    json_summary: str
-    reference_file: str
-    current_file: str
-    summary: dict[str, object]
-
-
-def _create_evidently_report(
-    reference_df: pd.DataFrame,
-    current_df: pd.DataFrame,
-    feature_columns: Sequence[str],
-) -> Any:
-    try:
-        from evidently.metric_preset import DataDriftPreset
-        from evidently.report import Report
-    except ImportError:
-        try:
-            from evidently import Report  # type: ignore[no-redef,attr-defined]
-            from evidently.presets import DataDriftPreset  # type: ignore[no-redef,import-not-found]
-        except ImportError as exc:
-            raise ImportError("Evidently is required to create drift reports") from exc
-
-    report = Report(metrics=[DataDriftPreset()])
-    result = report.run(
-        current_data=current_df[list(feature_columns)],
-        reference_data=reference_df[list(feature_columns)],
-    )
-    return result if result is not None else report
-
-
-def _load_comparison_file(path: Path, report_type: ReportType) -> pd.DataFrame:
-    suffix = path.suffix.lower()
-    if report_type == "predictions" and suffix == ".jsonl":
-        return pd.read_json(path, lines=True)
-    if suffix == ".parquet":
-        return pd.read_parquet(path)
-    if suffix == ".csv":
-        return pd.read_csv(path)
-    if suffix == ".json":
-        return pd.read_json(path)
-    raise ValueError(
-        f"Unsupported {report_type} file format '{suffix}'. "
-        "Use .jsonl for predictions or .parquet, .csv, or .json for processed data."
-    )
-
-
-def _prediction_columns(df: pd.DataFrame) -> list[str]:
-    preferred = [
-        "predicted_count",
-        "lower_bound",
-        "upper_bound",
-        "previous_period_count",
-        "delta_pct",
-        "latency_ms",
-    ]
-    return [column for column in preferred if column in df.columns]
-
-
-def create_drift_report(
-    report_type: str,
-    reference_file: Path,
-    current_file: Path,
-    reference_label: str,
-    current_label: str,
-    output_dir: Path,
-) -> DriftReportResult:
-    """Compare two files and save Evidently HTML and JSON reports."""
-    if report_type not in {"predictions", "processed"}:
-        raise ValueError("type must be either 'predictions' or 'processed'")
-    typed_report_type = cast(ReportType, report_type)
-
-    output_dir.mkdir(parents=True, exist_ok=True)
-    reference_df = _load_comparison_file(reference_file, typed_report_type)
-    current_df = _load_comparison_file(current_file, typed_report_type)
-    if typed_report_type == "predictions":
-        columns = _prediction_columns(reference_df)
-        columns = [column for column in columns if column in current_df.columns]
-    else:
-        columns = sorted(set(reference_df.columns).intersection(current_df.columns))
-
-    numeric_columns = [
-        column
-        for column in columns
-        if pd.api.types.is_numeric_dtype(reference_df[column])
-        and pd.api.types.is_numeric_dtype(current_df[column])
-        and reference_df[column].dropna().size >= 2
-        and current_df[column].dropna().size >= 2
-    ]
-    if not numeric_columns:
-        raise ValueError("No shared numeric columns are available for drift comparison")
-
-    report_name = f"drift_report_{uuid4().hex}"
-    html_path = output_dir / f"{report_name}.html"
-    json_path = output_dir / f"{report_name}.json"
-
-    report = _create_evidently_report(reference_df, current_df, numeric_columns)
-    report.save_html(str(html_path))
-    summary = report.as_dict() if hasattr(report, "as_dict") else report.dict()
-    json_path.write_text(json.dumps(summary, default=str), encoding="utf-8")
-
-    return {
-        "type": typed_report_type,
-        "html_report": html_path.as_posix(),
-        "json_summary": json_path.as_posix(),
-        "reference_file": reference_label,
-        "current_file": current_label,
-        "summary": summary,
-    }
 
 
 def main() -> None:
