@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import argparse
+import json
 import logging
 from collections.abc import Sequence
 from pathlib import Path
@@ -58,3 +60,87 @@ def compute_feature_drift_share(
             logger.info("Evidently not installed; skipping HTML report export.")
 
     return drift_share, p_values
+
+
+def main() -> None:
+    """Run the offline 2024-vs-2025 city drift report from one CLI command."""
+    from crime_forecaster.core.config import (
+        get_city_config,
+        get_settings,
+        load_pipeline_config,
+    )
+    from crime_forecaster.features.builder import NUMERIC_FEATURE_COLUMNS, build_features
+    from crime_forecaster.monitoring.trigger import evaluate_retrain_policy
+
+    parser = argparse.ArgumentParser(description="Compare processed city data for feature drift.")
+    parser.add_argument(
+        "--city",
+        default=None,
+        help="Configured city and parquet filename (defaults to pipeline YAML)",
+    )
+    parser.add_argument("--ref-end", default=None, help="Reference period end (YYYY-MM-DD)")
+    parser.add_argument("--cur-start", default=None, help="Current period start (YYYY-MM-DD)")
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        help="JSON summary path (HTML remains beside it)",
+    )
+    args = parser.parse_args()
+
+    settings = get_settings()
+    pipeline_config = load_pipeline_config(settings.configs_dir)
+    monitoring_config = pipeline_config["monitoring"]
+    city = args.city or pipeline_config["pipeline"]["default_city"]
+    ref_end = pd.Timestamp(args.ref_end or monitoring_config["reference_period_end"])
+    cur_start = pd.Timestamp(args.cur_start or monitoring_config["current_period_start"])
+    if ref_end >= cur_start:
+        parser.error("--ref-end must be earlier than --cur-start")
+
+    input_path = settings.data_dir / "processed" / f"{city}.parquet"
+    if not input_path.is_file():
+        parser.error(f"Processed data file not found: {input_path}")
+
+    city_config = get_city_config(city, settings.configs_dir)
+    source_df = pd.read_parquet(input_path)
+    featured = build_features(source_df, country_code=city_config.country_code)
+    period_starts = pd.to_datetime(featured["period_start"])
+    reference_df = featured.loc[period_starts <= ref_end].copy()
+    current_df = featured.loc[period_starts >= cur_start].copy()
+    if reference_df.empty or current_df.empty:
+        parser.error("Date ranges must each include at least one featured observation")
+
+    report_path = (
+        settings.artifacts_dir / "reports" / f"{city}_drift_{ref_end.year}_vs_{cur_start.year}.html"
+    )
+    feature_columns = (*NUMERIC_FEATURE_COLUMNS, "incident_count")
+    drift_share, p_values = compute_feature_drift_share(
+        reference_df,
+        current_df,
+        feature_columns,
+        p_value_threshold=float(monitoring_config.get("p_value_threshold", 0.05)),
+        html_report_path=report_path,
+    )
+    status = evaluate_retrain_policy(
+        city=city,
+        drifted_feature_share=drift_share,
+        live_mae=None,
+        reference_mae=None,
+        mae_degradation_ratio_threshold=float(monitoring_config["mae_degradation_ratio_threshold"]),
+        drift_share_threshold=float(monitoring_config["drift_share_threshold"]),
+        report_url=report_path.as_posix(),
+    )
+    output_path = args.output or (
+        settings.artifacts_dir / "reports" / f"{city}_drift_{ref_end.year}_vs_{cur_start.year}.json"
+    )
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    summary = status.model_dump(mode="json")
+    summary["p_values"] = p_values
+    summary["reference_period_end"] = ref_end.date().isoformat()
+    summary["current_period_start"] = cur_start.date().isoformat()
+    output_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(summary, indent=2))
+
+
+if __name__ == "__main__":
+    main()

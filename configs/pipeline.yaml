@@ -24,6 +24,7 @@ modeling:
 
 xai_audit:
   # Directly implements Ralinirina et al. (ICAI 2026) Trust Certification Framework
+  benchmark_n_samples: 30
   perturbation_sigma: 0.1
   n_perturbations: 30
   ablation_k_fractions: [0.1, 0.25, 0.5, 0.75, 1.0]
@@ -34,4 +35,7 @@ xai_audit:
 monitoring:
   mae_degradation_ratio_threshold: 1.15   # Retrain if live MAE exceeds baseline/val MAE by >15%
   drift_share_threshold: 0.30             # Retrain if >=30% of features drift in Evidently
+  p_value_threshold: 0.05
   min_logged_periods_for_eval: 2
+  reference_period_end: "2024-12-31"
+  current_period_start: "2025-01-01"

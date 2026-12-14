@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
+import pytest
 from fastapi.testclient import TestClient
 
 from crime_forecaster.api.main import app
+from crime_forecaster.api.registry import get_forecast_service
+from crime_forecaster.monitoring.store import PredictionStore
 
 client = TestClient(app)
 
@@ -74,3 +79,35 @@ def test_monitoring_endpoint_returns_drift_status() -> None:
 def test_unknown_city_returns_404() -> None:
     resp = client.get("/api/v1/forecast", params={"city": "nonexistent_city"})
     assert resp.status_code == 404
+
+
+def test_forecast_writes_records_to_prediction_store(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service = get_forecast_service()
+    temp_store = PredictionStore(tmp_path)
+    monkeypatch.setattr(service, "store", temp_store)
+
+    resp = client.get("/api/v1/forecast", params={"city": "chicago"})
+    assert resp.status_code == 200
+    body = resp.json()
+
+    expected_count = min(len(body["forecasts"]), 25)
+    assert expected_count > 0
+
+    jsonl_path = tmp_path / "chicago_predictions.jsonl"
+    assert jsonl_path.exists()
+
+    df = temp_store.load_predictions("chicago")
+    assert len(df) == expected_count
+    assert {"logged_at", "city", "model_version", "area_id", "predicted_count"}.issubset(df.columns)
+    assert (df["city"] == "chicago").all()
+    assert (df["model_version"] == body["model_name"]).all()
+
+
+def test_drift_report_endpoint_is_not_exposed() -> None:
+    response = client.post(
+        "/api/v1/monitoring/drift-report",
+        json={"type": "predictions", "reference_file": "ref.jsonl", "current_file": "cur.jsonl"},
+    )
+    assert response.status_code == 405
