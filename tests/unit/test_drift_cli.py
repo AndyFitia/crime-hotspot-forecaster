@@ -44,8 +44,14 @@ def test_drift_cli_builds_report_and_prints_policy_json(
     )
 
     def stub_compute_drift_share(
-        _reference_df, _current_df, _feature_columns, html_report_path: Path
+        _reference_df,
+        _current_df,
+        _feature_columns,
+        p_value_threshold: float = 0.05,
+        html_report_path: Path | None = None,
     ) -> tuple[float, dict[str, float]]:
+        assert p_value_threshold == 0.05
+        assert html_report_path is not None
         html_report_path.parent.mkdir(parents=True, exist_ok=True)
         html_report_path.write_text("<html>offline report</html>", encoding="utf-8")
         return 0.25, {"incident_count": 0.01}
@@ -69,7 +75,9 @@ def test_drift_cli_builds_report_and_prints_policy_json(
 
     policy = json.loads(capsys.readouterr().out)
     report_path = tmp_path / "artifacts" / "reports" / "chicago_drift_2024_vs_2025.html"
+    json_path = tmp_path / "artifacts" / "reports" / "chicago_drift_2024_vs_2025.json"
     assert report_path.is_file()
+    assert json_path.is_file()
     assert policy["city"] == "chicago"
     assert policy["report_url"] == report_path.as_posix()
     assert "drifted_feature_share" in policy

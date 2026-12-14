@@ -21,7 +21,7 @@
 
 ## 3. Shared DagsHub Setup (DVC + MLflow)
 
-DagsHub's free plan limits private repos to 2 collaborators, whereas public repos support unlimited collaborators with 20 GB DVC storage and hosted MLflow. Because our city crime datasets are open government data, we use a public DagsHub repo (keeping any license-restricted raw ACLED exports in a separate private remote if needed).
+DagsHub's free plan limits private repos to 2 collaborators, whereas public repos support unlimited collaborators with 20 GB DVC storage and hosted MLflow. Because our city crime datasets are open government data, we use a public DagsHub repo (keeping any license-restricted raw ACLED exports in a separate private remote if needed/).
 
 ```bash
 # Initial remote configuration - This is already done in the repo.

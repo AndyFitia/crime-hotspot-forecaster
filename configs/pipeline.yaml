@@ -35,4 +35,7 @@ xai_audit:
 monitoring:
   mae_degradation_ratio_threshold: 1.15   # Retrain if live MAE exceeds baseline/val MAE by >15%
   drift_share_threshold: 0.30             # Retrain if >=30% of features drift in Evidently
+  p_value_threshold: 0.05
   min_logged_periods_for_eval: 2
+  reference_period_end: "2024-12-31"
+  current_period_start: "2025-01-01"

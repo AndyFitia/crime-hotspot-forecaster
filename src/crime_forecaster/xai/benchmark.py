@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import time
+from pathlib import Path
 from typing import Any
 
 import joblib
@@ -106,11 +107,19 @@ def benchmark_xai_audit(
 
 
 def main() -> None:
-    """Load a trained city model and print a test-set XAI benchmark as JSON."""
-    parser = argparse.ArgumentParser(description="Benchmark XAI trust audits on test rows.")
+    """Run the offline test-set XAI benchmark and save a compact JSON artifact."""
+    parser = argparse.ArgumentParser(
+        description="Benchmark XAI trust audits on test rows (offline CLI)."
+    )
     parser.add_argument("--city", required=True, help="Configured city name")
     parser.add_argument(
         "--n-samples", type=int, default=None, help="Rows to audit (defaults to pipeline YAML)"
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        help="JSON output path (defaults to artifacts/reports/<city>_xai_benchmark.json)",
     )
     args = parser.parse_args()
 
@@ -155,7 +164,13 @@ def main() -> None:
         audit_config=xai_config,
         seed=int(pipeline_config["pipeline"]["random_seed"]),
     )
-    print(json.dumps({"city": args.city, **result}, indent=2))
+    payload = {"city": args.city, **result}
+    output_path = args.output or (
+        settings.artifacts_dir / "reports" / f"{args.city}_xai_benchmark.json"
+    )
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(payload, indent=2))
 
 
 if __name__ == "__main__":

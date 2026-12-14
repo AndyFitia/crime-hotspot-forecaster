@@ -29,3 +29,4 @@ jobs:
           CITY="${{ github.event.inputs.city || 'chicago' }}"
           uv run crime-ingest --city "$CITY" --synthetic
           uv run crime-train --city "$CITY" --model hist_gradient_boosting_poisson
+          uv run crime-drift --city "$CITY"

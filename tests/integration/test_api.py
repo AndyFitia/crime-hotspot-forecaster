@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import importlib.util
 import json
 from pathlib import Path
 
@@ -11,7 +10,6 @@ from fastapi.testclient import TestClient
 
 from crime_forecaster.api.main import app
 from crime_forecaster.api.registry import get_forecast_service
-from crime_forecaster.core.config import Settings
 from crime_forecaster.monitoring.store import PredictionStore
 
 client = TestClient(app)
@@ -126,94 +124,11 @@ def _write_sample_predictions_jsonl(path: Path, counts: list[float]) -> None:
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def test_drift_report_endpoint_accepts_paths_and_files(
+def test_drift_report_endpoint_is_not_exposed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    pred_dir = tmp_path / "predictions"
-    ref_path = pred_dir / "ref.jsonl"
-    cur_path = pred_dir / "cur.jsonl"
-    _write_sample_predictions_jsonl(ref_path, [10.0, 12.0, 14.0, 11.0])
-    _write_sample_predictions_jsonl(cur_path, [25.0, 28.0, 30.0, 27.0])
-
-    monkeypatch.setattr(
-        "crime_forecaster.api.routes.monitoring.get_settings",
-        lambda: Settings(data_dir=tmp_path, artifacts_dir=tmp_path),
-    )
-
-    if importlib.util.find_spec("evidently") is None:
-
-        class _StubEvidentlyReport:
-            def save_html(self, path: str) -> None:
-                Path(path).write_text(
-                    "<html><body>stub drift report</body></html>", encoding="utf-8"
-                )
-
-            def as_dict(self) -> dict[str, object]:
-                return {"metrics": [], "stub": True}
-
-        monkeypatch.setattr(
-            "crime_forecaster.monitoring.drift._create_evidently_report",
-            lambda _ref, _cur, _cols: _StubEvidentlyReport(),
-        )
-
-    # 1. JSON body with file paths
-    json_resp = client.post(
+    response = client.post(
         "/api/v1/monitoring/drift-report",
         json={"type": "predictions", "reference_file": "ref.jsonl", "current_file": "cur.jsonl"},
     )
-    assert json_resp.status_code == 200
-    json_body = json_resp.json()
-    assert json_body["type"] == "predictions"
-    assert json_body["reference_file"] == "ref.jsonl"
-    assert json_body["current_file"] == "cur.jsonl"
-    reports_dir = tmp_path / "reports"
-    assert (reports_dir / Path(json_body["html_report"]).name).is_file()
-    assert (reports_dir / Path(json_body["json_summary"]).name).is_file()
-    assert isinstance(json_body["summary"], dict)
-
-    # 2. Multipart form with uploaded files
-    upload_resp = client.post(
-        "/api/v1/monitoring/drift-report",
-        data={"type": "predictions"},
-        files={
-            "reference_file": ("ref_up.jsonl", ref_path.read_bytes(), "application/jsonl"),
-            "current_file": ("cur_up.jsonl", cur_path.read_bytes(), "application/jsonl"),
-        },
-    )
-    assert upload_resp.status_code == 200
-    upload_body = upload_resp.json()
-    assert upload_body["reference_file"] == "ref_up.jsonl"
-    assert upload_body["current_file"] == "cur_up.jsonl"
-    assert (reports_dir / Path(upload_body["html_report"]).name).is_file()
-
-    # 3. Mixed input: one uploaded file + one path string
-    mixed_resp = client.post(
-        "/api/v1/monitoring/drift-report",
-        data={"type": "predictions", "current_file": "cur.jsonl"},
-        files={"reference_file": ("ref_up.jsonl", ref_path.read_bytes(), "application/jsonl")},
-    )
-    assert mixed_resp.status_code == 200
-    mixed_body = mixed_resp.json()
-    assert mixed_body["reference_file"] == "ref_up.jsonl"
-    assert mixed_body["current_file"] == "cur.jsonl"
-
-    # 4. Error cases: missing file (404), path traversal (400)
-    missing_resp = client.post(
-        "/api/v1/monitoring/drift-report",
-        json={
-            "type": "predictions",
-            "reference_file": "missing.jsonl",
-            "current_file": "cur.jsonl",
-        },
-    )
-    assert missing_resp.status_code == 404
-
-    traversal_resp = client.post(
-        "/api/v1/monitoring/drift-report",
-        json={
-            "type": "predictions",
-            "reference_file": "../secret.jsonl",
-            "current_file": "cur.jsonl",
-        },
-    )
-    assert traversal_resp.status_code == 400
+    assert response.status_code == 405
