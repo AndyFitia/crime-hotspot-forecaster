@@ -31,8 +31,15 @@ class Settings(BaseSettings):
     api_host: str = "0.0.0.0"
     api_port: int = 8000
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    cors_origin_regex: str | None = None
 
     mlflow_tracking_uri: str = "http://localhost:5000"
+    mlflow_tracking_username: str | None = None
+    mlflow_tracking_password: str | None = None
+    auto_fetch_artifacts: bool = False
+    dvc_remote_url: str | None = None
+    dvc_username: str | None = None
+    dvc_password: str | None = None
     socrata_app_token: str | None = None
     acled_api_email: str | None = None
     acled_api_key: str | None = None
@@ -44,6 +51,27 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def effective_cors_origin_regex(self) -> str | None:
+        if not self.cors_origin_regex:
+            return None
+        cleaned = self.cors_origin_regex.strip()
+        return cleaned or None
+
+    @property
+    def effective_dvc_username(self) -> str | None:
+        raw = self.dvc_username or self.mlflow_tracking_username
+        return raw.strip() if raw and raw.strip() else None
+
+    @property
+    def effective_dvc_password(self) -> str | None:
+        raw = self.dvc_password or self.mlflow_tracking_password
+        return raw.strip() if raw and raw.strip() else None
+
+    @property
+    def project_root(self) -> Path:
+        return self.configs_dir.parent
 
 
 @lru_cache(maxsize=1)

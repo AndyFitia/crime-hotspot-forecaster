@@ -1,9 +1,10 @@
-"""Multi-city model registry & inference service (Render 512 MB RAM safe)."""
+"""Multi-city lazy model registry, inference service, and response cache."""
 
 from __future__ import annotations
 
 import json
 import logging
+from collections import OrderedDict
 from dataclasses import dataclass
 from datetime import date, timedelta
 from functools import lru_cache
@@ -64,9 +65,16 @@ class ForecastService:
 
     def __init__(self) -> None:
         self._bundles: dict[str, CityRuntimeBundle] = {}
+        self._forecast_cache: dict[tuple[str, str], tuple[date, list[AreaForecast]]] = {}
+        self._explain_cache: OrderedDict[tuple[str, str, str], dict[str, Any]] = OrderedDict()
+        self._max_explain_cache_entries: int = 256
         self.settings = get_settings()
         self.pipe_cfg = load_pipeline_config(self.settings.configs_dir)
         self.store = PredictionStore(self.settings.data_dir / "predictions")
+
+    def clear_caches(self) -> None:
+        self._forecast_cache.clear()
+        self._explain_cache.clear()
 
     def list_cities(self) -> list[CityConfig]:
         return list(load_city_configs(self.settings.configs_dir).values())
@@ -78,7 +86,7 @@ class ForecastService:
         return (self.settings.artifacts_dir / "models" / city / "model.pkl").exists()
 
     def get_bundle(self, city: str) -> CityRuntimeBundle:
-        """Lazy-load city model + history (keeps memory footprint minimal on Render)."""
+        """Lazy-load a city's model and feature history to keep memory overhead low."""
         if city in self._bundles:
             return self._bundles[city]
 
@@ -153,57 +161,66 @@ class ForecastService:
     ) -> tuple[CityRuntimeBundle, date, list[AreaForecast]]:
         """Predict next period incident counts per area (with Poisson uncertainty bounds)."""
         bundle = self.get_bundle(city)
-        target_period, rows = self._latest_feature_frame(bundle)
-        if crime_family and crime_family != "all":
-            rows = rows[rows["crime_family"] == crime_family].copy().reset_index(drop=True)
+        family_key = crime_family or "all"
+        cache_key = (city, family_key)
+        cached = self._forecast_cache.get(cache_key)
 
-        if rows.empty:
-            return bundle, target_period, []
-
-        preds = np.clip(bundle.model.predict(rows[list(ALL_FEATURE_COLUMNS)]), 0.0, None)
-        rows["predicted_count"] = preds
-
-        if not crime_family or crime_family == "all":
-            agg = (
-                rows.groupby(["area_id", "area_name"], as_index=False)
-                .agg(
-                    predicted_count=("predicted_count", "sum"),
-                    previous_period_count=("incident_count", "sum"),
-                )
-                .sort_values("predicted_count", ascending=False)
-            )
-            display_family = "all"
+        if cached is not None:
+            target_period, forecasts = cached
         else:
-            agg = rows[["area_id", "area_name", "predicted_count", "incident_count"]].rename(
-                columns={"incident_count": "previous_period_count"}
-            )
-            display_family = crime_family
+            target_period, rows = self._latest_feature_frame(bundle)
+            if crime_family and crime_family != "all":
+                rows = rows[rows["crime_family"] == crime_family].copy().reset_index(drop=True)
 
-        forecasts: list[AreaForecast] = []
-        for row in agg.itertuples(index=False):
-            pred_val = float(row.predicted_count)
-            prev_val = float(row.previous_period_count)
-            # Poisson 95% approximate uncertainty interval: lambda +/- 1.96 * sqrt(lambda)
-            margin = 1.96 * float(np.sqrt(max(pred_val, 1.0)))
-            delta_pct = (
-                round(((pred_val - prev_val) / prev_val) * 100.0, 2) if prev_val > 0 else 0.0
-            )
-            lat, lon = _area_coordinates(bundle.config, str(row.area_id))
-            forecasts.append(
-                AreaForecast(
-                    area_id=str(row.area_id),
-                    area_name=str(row.area_name),
-                    period_start=target_period,
-                    crime_family=display_family,
-                    predicted_count=round(pred_val, 2),
-                    lower_bound=round(max(0.0, pred_val - margin), 2),
-                    upper_bound=round(pred_val + margin, 2),
-                    previous_period_count=round(prev_val, 2),
-                    delta_pct=delta_pct,
-                    latitude=lat,
-                    longitude=lon,
+            if rows.empty:
+                return bundle, target_period, []
+
+            preds = np.clip(bundle.model.predict(rows[list(ALL_FEATURE_COLUMNS)]), 0.0, None)
+            rows["predicted_count"] = preds
+
+            if not crime_family or crime_family == "all":
+                agg = (
+                    rows.groupby(["area_id", "area_name"], as_index=False)
+                    .agg(
+                        predicted_count=("predicted_count", "sum"),
+                        previous_period_count=("incident_count", "sum"),
+                    )
+                    .sort_values("predicted_count", ascending=False)
                 )
-            )
+                display_family = "all"
+            else:
+                agg = rows[["area_id", "area_name", "predicted_count", "incident_count"]].rename(
+                    columns={"incident_count": "previous_period_count"}
+                )
+                display_family = crime_family
+
+            forecasts = []
+            for row in agg.itertuples(index=False):
+                pred_val = float(row.predicted_count)
+                prev_val = float(row.previous_period_count)
+                # Poisson 95% approximate uncertainty interval: lambda +/- 1.96 * sqrt(lambda)
+                margin = 1.96 * float(np.sqrt(max(pred_val, 1.0)))
+                delta_pct = (
+                    round(((pred_val - prev_val) / prev_val) * 100.0, 2) if prev_val > 0 else 0.0
+                )
+                lat, lon = _area_coordinates(bundle.config, str(row.area_id))
+                forecasts.append(
+                    AreaForecast(
+                        area_id=str(row.area_id),
+                        area_name=str(row.area_name),
+                        period_start=target_period,
+                        crime_family=display_family,
+                        predicted_count=round(pred_val, 2),
+                        lower_bound=round(max(0.0, pred_val - margin), 2),
+                        upper_bound=round(pred_val + margin, 2),
+                        previous_period_count=round(prev_val, 2),
+                        delta_pct=delta_pct,
+                        latitude=lat,
+                        longitude=lon,
+                    )
+                )
+
+            self._forecast_cache[cache_key] = (target_period, forecasts)
 
         # Log predictions for Stage 9 Evidently monitoring
         self.store.log_predictions(
@@ -220,6 +237,12 @@ class ForecastService:
         crime_family: str = "property",
     ) -> dict[str, Any]:
         """Return local feature attributions + ICAI 2026 Robustness/Fidelity/Trust Score."""
+        cache_key = (city, area_id, crime_family)
+        cached = self._explain_cache.get(cache_key)
+        if cached is not None:
+            self._explain_cache.move_to_end(cache_key)
+            return cached
+
         bundle = self.get_bundle(city)
         target_period, rows = self._latest_feature_frame(bundle)
         subset = rows[(rows["area_id"] == area_id) & (rows["crime_family"] == crime_family)]
@@ -283,7 +306,7 @@ class ForecastService:
             min_certified_score=float(xai_cfg["min_certified_trust_score"]),
         )
 
-        return {
+        result: dict[str, Any] = {
             "city": city,
             "area_id": str(row_df["area_id"].iloc[0]),
             "area_name": area_name,
@@ -294,6 +317,10 @@ class ForecastService:
             "audit": audit,
             "ethical_caveat": bundle.config.ethical_caveat,
         }
+        self._explain_cache[cache_key] = result
+        if len(self._explain_cache) > self._max_explain_cache_entries:
+            self._explain_cache.popitem(last=False)
+        return result
 
     def monitoring_summary(self, city: str) -> dict[str, Any]:
         """Evaluate feature drift (recent tail vs reference window) and retrain trigger."""

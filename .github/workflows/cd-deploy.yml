@@ -17,19 +17,21 @@ jobs:
       - name: Build production Docker image
         run: docker build -t crime-hotspot-forecaster:${{ github.sha }} .
 
-      - name: Smoke test container /health endpoint
+      - name: Smoke test container endpoints
         run: |
           docker run -d --name api-smoke -p 8000:8000 crime-hotspot-forecaster:${{ github.sha }}
           ok=0
           for i in $(seq 1 15); do
-            if curl -fsS http://127.0.0.1:8000/health; then
+            if curl -fsS http://127.0.0.1:8000/health \
+              && curl -fsS http://127.0.0.1:8000/ready \
+              && curl -fsS "http://127.0.0.1:8000/api/v1/forecast?city=chicago" >/dev/null; then
               ok=1
               break
             fi
             sleep 2
           done
           if [ "$ok" -ne 1 ]; then
-            echo "Container failed healthcheck. Logs:"
+            echo "Container failed smoke test. Logs:"
             docker logs api-smoke
             docker rm -f api-smoke
             exit 1

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import logging
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -11,14 +13,35 @@ from fastapi.responses import JSONResponse
 
 from crime_forecaster import __version__
 from crime_forecaster.api.routes import cities, explain, forecast, health, monitoring
+from crime_forecaster.core.artifacts import sync_dvc_artifacts
 from crime_forecaster.core.config import get_settings
 from crime_forecaster.core.exceptions import CityNotFoundError, ModelNotFoundError
 from crime_forecaster.core.logging import configure_logging
+
+logger = logging.getLogger(__name__)
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging(settings.log_level)
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        if settings.auto_fetch_artifacts:
+            try:
+                statuses = sync_dvc_artifacts(
+                    project_root=settings.project_root,
+                    remote_url=settings.dvc_remote_url,
+                    username=settings.effective_dvc_username,
+                    password=settings.effective_dvc_password,
+                )
+                logger.info("Startup DVC artifact sync completed: %s", statuses)
+            except Exception as exc:  # pragma: no cover
+                logger.warning(
+                    "Startup DVC artifact sync failed (%s); using fallback if artifacts missing.",
+                    exc,
+                )
+        yield
 
     app = FastAPI(
         title="Crime Hotspot Forecaster API",
@@ -28,11 +51,13 @@ def create_app() -> FastAPI:
             "Predicts area-level reported incident counts only, never individuals."
         ),
         version=__version__,
+        lifespan=lifespan,
     )
 
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
+        allow_origin_regex=settings.effective_cors_origin_regex,
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],

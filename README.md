@@ -77,6 +77,7 @@ uv run crime-train --city chicago --model hist_gradient_boosting_poisson
 ## Documentation
 - [docs/starter/README.md](docs/starter/README.md): beginner handbook (system trace, Python tooling, DVC, tabular ML, XAI/monitoring, EDA)
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): system design, shared schemas, memory constraints, XAI equations
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): Render + Vercel production setup, DVC runtime sync, and Azure Container Apps migration plan
 - [docs/TEAM_DISPATCH.md](docs/TEAM_DISPATCH.md): task breakdown, phase gates, PR pairing, defense plan
 - [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md): branching, PR checklist, DagsHub DVC/MLflow setup
 - [docs/ETHICS.md](docs/ETHICS.md): ethical boundaries, reporting-bias notes, Madagascar ACLED framing
