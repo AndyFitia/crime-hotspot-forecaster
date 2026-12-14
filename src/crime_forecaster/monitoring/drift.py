@@ -227,9 +227,7 @@ def main() -> None:
         parser.error("Date ranges must each include at least one featured observation")
 
     report_path = (
-        settings.artifacts_dir
-        / "reports"
-        / f"{city}_drift_{ref_end.year}_vs_{cur_start.year}.html"
+        settings.artifacts_dir / "reports" / f"{city}_drift_{ref_end.year}_vs_{cur_start.year}.html"
     )
     feature_columns = (*NUMERIC_FEATURE_COLUMNS, "incident_count")
     drift_share, p_values = compute_feature_drift_share(
@@ -244,16 +242,12 @@ def main() -> None:
         drifted_feature_share=drift_share,
         live_mae=None,
         reference_mae=None,
-        mae_degradation_ratio_threshold=float(
-            monitoring_config["mae_degradation_ratio_threshold"]
-        ),
+        mae_degradation_ratio_threshold=float(monitoring_config["mae_degradation_ratio_threshold"]),
         drift_share_threshold=float(monitoring_config["drift_share_threshold"]),
         report_url=report_path.as_posix(),
     )
     output_path = args.output or (
-        settings.artifacts_dir
-        / "reports"
-        / f"{city}_drift_{ref_end.year}_vs_{cur_start.year}.json"
+        settings.artifacts_dir / "reports" / f"{city}_drift_{ref_end.year}_vs_{cur_start.year}.json"
     )
     output_path.parent.mkdir(parents=True, exist_ok=True)
     summary = status.model_dump(mode="json")
