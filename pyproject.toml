@@ -50,6 +50,8 @@ dev = [
 crime-ingest = "crime_forecaster.data.cli:main"
 crime-ingest-weather = "crime_forecaster.data.cli:main_weather"
 crime-train = "crime_forecaster.modeling.train:main"
+crime-xai-benchmark = "crime_forecaster.xai.benchmark:main"
+crime-drift = "crime_forecaster.monitoring.drift:main"
 
 [build-system]
 requires = ["hatchling>=1.25.0"]
