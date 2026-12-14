@@ -144,11 +144,6 @@ def main() -> None:
         help="Generate deterministic synthetic fixture instead of calling live external API",
     )
     parser.add_argument("--output", default=None, help="Optional custom output Parquet path")
-    parser.add_argument(
-        "--with-weather",
-        action="store_true",
-        help="Also ingest and save aggregated historical weather Parquet",
-    )
     args = parser.parse_args()
 
     settings = get_settings()
@@ -172,18 +167,41 @@ def main() -> None:
     canonical.to_parquet(out_path, index=False)
     logger.info("Saved %d canonical rows to %s", len(canonical), out_path)
 
-    if args.with_weather:
-        if args.synthetic:
-            weather_df = generate_synthetic_weather(city=cfg.city, time_step=cfg.time_step.value)
-        else:
-            weather_df = OpenMeteoWeatherClient(cfg).fetch_and_aggregate(
-                date.fromisoformat(args.start),
-                date.fromisoformat(args.end),
-            )
-        validate_weather_dataframe(weather_df, expected_city=cfg.city)
-        weather_path = out_path.with_name(f"{out_path.stem}_weather.parquet")
-        weather_df.to_parquet(weather_path, index=False)
-        logger.info("Saved %d weather rows to %s", len(weather_df), weather_path)
+
+def main_weather() -> None:
+    configure_logging()
+    parser = argparse.ArgumentParser(description="Ingest city historical weather Parquet.")
+    parser.add_argument("--city", required=True, help="City key from configs/cities/<city>.yaml")
+    parser.add_argument("--start", default="2024-01-01", help="Start date (YYYY-MM-DD)")
+    parser.add_argument("--end", default="2026-09-20", help="End date (YYYY-MM-DD)")
+    parser.add_argument(
+        "--synthetic",
+        action="store_true",
+        help="Generate deterministic synthetic weather instead of calling Open-Meteo",
+    )
+    parser.add_argument("--output", default=None, help="Optional custom output Parquet path")
+    args = parser.parse_args()
+
+    settings = get_settings()
+    cfg = get_city_config(args.city)
+
+    if args.synthetic:
+        weather_df = generate_synthetic_weather(city=cfg.city, time_step=cfg.time_step.value)
+    else:
+        weather_df = OpenMeteoWeatherClient(cfg).fetch_and_aggregate(
+            date.fromisoformat(args.start),
+            date.fromisoformat(args.end),
+        )
+    validate_weather_dataframe(weather_df, expected_city=cfg.city)
+
+    out_path = (
+        Path(args.output)
+        if args.output
+        else (settings.data_dir / "processed" / f"{cfg.city}_weather.parquet")
+    )
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    weather_df.to_parquet(out_path, index=False)
+    logger.info("Saved %d weather rows to %s", len(weather_df), out_path)
 
 
 if __name__ == "__main__":
