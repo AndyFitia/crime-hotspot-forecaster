@@ -1,4 +1,4 @@
-"""Stage 9 Evidently AI drift & retrain-trigger status endpoint."""
+"""Monitoring and retrain-trigger status endpoints."""
 
 from __future__ import annotations
 

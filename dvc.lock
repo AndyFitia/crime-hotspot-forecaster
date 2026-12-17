@@ -32,14 +32,43 @@ stages:
       hash: md5
       md5: 781a1e9a652074e9a1cd7280b09576d1
       size: 184263
+  ingest_chicago_weather:
+    cmd: uv run crime-ingest-weather --city chicago --start 2021-01-01 --end 
+      2026-09-20
+    deps:
+    - path: configs/cities/chicago.yaml
+      hash: md5
+      md5: 781bf6a5e1347d0765df469e779f6fe4
+      size: 830
+    - path: src/crime_forecaster/data/http.py
+      hash: md5
+      md5: 0a618dffcd49a10668769cbdaec74647
+      size: 2692
+    - path: src/crime_forecaster/data/validation.py
+      hash: md5
+      md5: cff0cd6cfdcb54265754bd0b13732881
+      size: 4779
+    - path: src/crime_forecaster/data/weather.py
+      hash: md5
+      md5: d98434ef52ac40009edcdd86729d5a23
+      size: 3900
+    params:
+      params.yaml:
+        ingest.end_date: '2026-09-20'
+        ingest.start_date: '2021-01-01'
+    outs:
+    - path: data/processed/chicago_weather.parquet
+      hash: md5
+      md5: 0eee260caf07c8be1cf77609b7fd231d
+      size: 7816
   train_chicago:
     cmd: uv run crime-train --city chicago --model 
       hist_gradient_boosting_poisson
     deps:
     - path: configs/pipeline.yaml
       hash: md5
-      md5: e0ac4c87991ea02c542149053027dbb1
-      size: 1089
+      md5: 0536e35037d423f3cb14d858084ac42b
+      size: 1219
     - path: data/processed/chicago.parquet
       hash: md5
       md5: 781a1e9a652074e9a1cd7280b09576d1
@@ -58,7 +87,7 @@ stages:
     outs:
     - path: artifacts/models/chicago/metadata.json
       hash: md5
-      md5: 23cc697e6868cf0e26f3a584bf0b79c3
+      md5: fe3cdd606333eaa0981ec6d4588f680c
       size: 2234
     - path: artifacts/models/chicago/model.pkl
       hash: md5

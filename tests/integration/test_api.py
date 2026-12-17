@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
+import pytest
 from fastapi.testclient import TestClient
 
 from crime_forecaster.api.main import app
+from crime_forecaster.api.registry import get_forecast_service
+from crime_forecaster.monitoring.store import PredictionStore
 
 client = TestClient(app)
 
@@ -74,3 +79,106 @@ def test_monitoring_endpoint_returns_drift_status() -> None:
 def test_unknown_city_returns_404() -> None:
     resp = client.get("/api/v1/forecast", params={"city": "nonexistent_city"})
     assert resp.status_code == 404
+
+
+def test_forecast_writes_records_to_prediction_store(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service = get_forecast_service()
+    temp_store = PredictionStore(tmp_path)
+    monkeypatch.setattr(service, "store", temp_store)
+
+    resp = client.get("/api/v1/forecast", params={"city": "chicago"})
+    assert resp.status_code == 200
+    body = resp.json()
+
+    expected_count = min(len(body["forecasts"]), 25)
+    assert expected_count > 0
+
+    jsonl_path = tmp_path / "chicago_predictions.jsonl"
+    assert jsonl_path.exists()
+
+    df = temp_store.load_predictions("chicago")
+    assert len(df) == expected_count
+    assert {"logged_at", "city", "model_version", "area_id", "predicted_count"}.issubset(df.columns)
+    assert (df["city"] == "chicago").all()
+    assert (df["model_version"] == body["model_name"]).all()
+
+
+def test_drift_report_endpoint_is_not_exposed() -> None:
+    response = client.post(
+        "/api/v1/monitoring/drift-report",
+        json={"type": "predictions", "reference_file": "ref.jsonl", "current_file": "cur.jsonl"},
+    )
+    assert response.status_code == 405
+
+
+def test_explain_uses_response_cache_and_forecast_cache_still_logs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from crime_forecaster.api import registry as registry_mod
+    from crime_forecaster.core.config import Settings, get_settings
+
+    service = get_forecast_service()
+    service.clear_caches()
+    temp_store = PredictionStore(tmp_path)
+    monkeypatch.setattr(service, "store", temp_store)
+
+    audit_calls = 0
+    orig_audit = registry_mod.audit_explanation
+
+    def counted_audit(*args: object, **kwargs: object) -> object:
+        nonlocal audit_calls
+        audit_calls += 1
+        return orig_audit(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(registry_mod, "audit_explanation", counted_audit)
+
+    r1 = client.get(
+        "/api/v1/explain",
+        params={"city": "chicago", "area_id": "1", "crime_family": "property"},
+    )
+    r2 = client.get(
+        "/api/v1/explain",
+        params={"city": "chicago", "area_id": "1", "crime_family": "property"},
+    )
+    assert r1.status_code == 200 and r2.status_code == 200
+    assert audit_calls == 1
+    assert r1.json()["predicted_count"] == r2.json()["predicted_count"]
+
+    f1 = client.get("/api/v1/forecast", params={"city": "chicago"})
+    f2 = client.get("/api/v1/forecast", params={"city": "chicago"})
+    assert f1.status_code == 200 and f2.status_code == 200
+    logged_df = temp_store.load_predictions("chicago")
+    expected_per_call = min(len(f1.json()["forecasts"]), 25)
+    assert len(logged_df) == expected_per_call * 2
+
+    # Reset settings singleton cleanly after checking regex CORS below
+    get_settings.cache_clear()
+    base = get_settings()
+    assert isinstance(base, Settings)
+
+
+def test_cors_origin_regex_allows_vercel_preview_origins(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from crime_forecaster.api.main import create_app
+    from crime_forecaster.core.config import get_settings
+
+    monkeypatch.setenv("CORS_ORIGIN_REGEX", r"^https://.*\.vercel\.app$")
+    get_settings.cache_clear()
+    try:
+        cors_app = create_app()
+        with TestClient(cors_app) as cors_client:
+            resp = cors_client.get(
+                "/health",
+                headers={"Origin": "https://crime-hotspot-preview-123.vercel.app"},
+            )
+            assert resp.status_code == 200
+            assert (
+                resp.headers.get("access-control-allow-origin")
+                == "https://crime-hotspot-preview-123.vercel.app"
+            )
+    finally:
+        monkeypatch.delenv("CORS_ORIGIN_REGEX", raising=False)
+        get_settings.cache_clear()

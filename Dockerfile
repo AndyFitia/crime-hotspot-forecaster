@@ -1,4 +1,4 @@
-# Multi-stage production Dockerfile optimized for Render Free Tier (512 MB RAM)
+# Lean multi-stage production Dockerfile for FastAPI serving
 FROM python:3.12-slim AS builder
 
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
@@ -18,6 +18,9 @@ WORKDIR /app
 
 COPY --from=builder /app/.venv /app/.venv
 COPY configs ./configs
+COPY .dvc/config ./.dvc/config
+COPY dvc.lock ./dvc.lock
+COPY artifacts/models ./artifacts/models
 RUN mkdir -p /app/artifacts/models /app/data/processed /app/data/predictions \
     && chown -R appuser:appuser /app
 

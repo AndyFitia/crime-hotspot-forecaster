@@ -1,7 +1,7 @@
 {
   "city": "chicago",
   "model_name": "hist_gradient_boosting_poisson",
-  "trained_at": "2026-12-04T18:08:22.598614+00:00",
+  "trained_at": "2026-12-17T17:29:32.293728+00:00",
   "train_end": "2024-12-31",
   "val_end": "2025-12-31",
   "feature_columns": [
