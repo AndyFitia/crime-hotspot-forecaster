@@ -84,6 +84,34 @@ def build_model_pipeline(model_name: str, random_seed: int = 42) -> Pipeline:
             max_iter=200,
             random_state=random_seed,
         )
+    elif model_name == "xgboost_poisson":
+        try:
+            from xgboost import XGBRegressor
+        except ImportError as exc:
+            raise ImportError(
+                "xgboost_poisson requires the 'ml' extra: install with 'uv sync --extra ml'"
+            ) from exc
+        preprocessor = ColumnTransformer(
+            transformers=[
+                ("num", "passthrough", list(NUMERIC_FEATURE_COLUMNS)),
+                (
+                    "cat",
+                    OneHotEncoder(handle_unknown="ignore", sparse_output=False),
+                    list(CATEGORICAL_FEATURE_COLUMNS),
+                ),
+            ]
+        )
+        estimator = XGBRegressor(
+            objective="count:poisson",
+            n_estimators=300,
+            learning_rate=0.05,
+            max_depth=6,
+            subsample=0.9,
+            colsample_bytree=0.9,
+            random_state=random_seed,
+            n_jobs=-1,
+            tree_method="hist",
+        )
     else:
         raise ValueError(f"Unsupported model_name='{model_name}'")
 
@@ -137,6 +165,7 @@ def train_city_model(
     model_name: str = "hist_gradient_boosting_poisson",
     output_dir: Path | None = None,
     data_hash: str | None = None,
+    weather_path: str | Path | None = None,
 ) -> dict[str, Any]:
     """End-to-end training & evaluation for a single city; exports model.pkl + metadata.json.
 
@@ -148,7 +177,11 @@ def train_city_model(
     city_cfg = get_city_config(city)
     pipe_cfg = load_pipeline_config()
 
-    featured = build_features(canonical_df, country_code=city_cfg.country_code)
+    featured = build_features(
+        canonical_df,
+        country_code=city_cfg.country_code,
+        weather_path=weather_path,
+    )
 
     # Choose temporal cutoffs (adapt automatically if dataset spans a shorter fixture range)
     min_date = min(featured["period_start"])
@@ -251,32 +284,103 @@ def train_city_model(
     return metadata
 
 
+def train_city_model_suite(
+    city: str,
+    canonical_df: pd.DataFrame,
+    candidates: list[str] | None = None,
+    output_dir: Path | None = None,
+    data_hash: str | None = None,
+    weather_path: str | Path | None = None,
+) -> dict[str, Any]:
+    """Train and log every candidate, retain/export the best validation model."""
+    candidate_names = candidates or [
+        "poisson_regression",
+        "random_forest",
+        "hist_gradient_boosting_poisson",
+        "xgboost_poisson",
+    ]
+    settings = get_settings()
+    artifact_dir = output_dir or (settings.artifacts_dir / "models" / city)
+    results: dict[str, dict[str, Any]] = {}
+
+    for candidate in candidate_names:
+        try:
+            results[candidate] = train_city_model(
+                city=city,
+                canonical_df=canonical_df,
+                model_name=candidate,
+                output_dir=artifact_dir,
+                data_hash=data_hash,
+                weather_path=weather_path,
+            )
+        except ImportError:
+            logger.warning(
+                "Skipping %s because its optional ML dependency is unavailable", candidate
+            )
+
+    if not results:
+        raise RuntimeError("No model candidates could be trained")
+
+    winner = min(results, key=lambda name: results[name]["val_metrics"]["area_period_mae"])
+    logger.info(
+        "[%s] Winner on validation area_period_mae: %s (%.3f)",
+        city,
+        winner,
+        results[winner]["val_metrics"]["area_period_mae"],
+    )
+    return train_city_model(
+        city=city,
+        canonical_df=canonical_df,
+        model_name=winner,
+        output_dir=artifact_dir,
+        data_hash=data_hash,
+        weather_path=weather_path,
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Train city crime hotspot forecaster.")
     parser.add_argument("--city", required=True, help="City key (e.g., chicago)")
     parser.add_argument(
         "--model",
-        default="hist_gradient_boosting_poisson",
-        choices=["poisson_regression", "random_forest", "hist_gradient_boosting_poisson"],
+        default="all",
+        choices=[
+            "all",
+            "poisson_regression",
+            "random_forest",
+            "hist_gradient_boosting_poisson",
+            "xgboost_poisson",
+        ],
     )
     parser.add_argument("--data", default=None, help="Optional input canonical Parquet path")
     args = parser.parse_args()
 
-    # Export .env (MLFLOW_TRACKING_URI/_USERNAME/_PASSWORD) to os.environ so MLflow
-    # logs to the shared DagsHub server; real environment variables take precedence.
     load_dotenv(override=False)
     settings = get_settings()
     configure_logging(settings.log_level)
     data_path = (
         Path(args.data) if args.data else (settings.data_dir / "processed" / f"{args.city}.parquet")
     )
+    weather_candidate = settings.data_dir / "processed" / f"{args.city}_weather.parquet"
+    weather_path: str | Path | None = weather_candidate if weather_candidate.exists() else None
+
     df = pd.read_parquet(data_path)
-    train_city_model(
-        city=args.city,
-        canonical_df=df,
-        model_name=args.model,
-        data_hash=compute_data_hash(data_path),
-    )
+    data_hash = compute_data_hash(data_path)
+    if args.model == "all":
+        train_city_model_suite(
+            city=args.city,
+            canonical_df=df,
+            data_hash=data_hash,
+            weather_path=weather_path,
+        )
+    else:
+        train_city_model(
+            city=args.city,
+            canonical_df=df,
+            model_name=args.model,
+            data_hash=data_hash,
+            weather_path=weather_path,
+        )
 
 
 if __name__ == "__main__":

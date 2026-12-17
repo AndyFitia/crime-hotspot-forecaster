@@ -9,6 +9,7 @@ Future incident counts must NEVER enter features for period t.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from pathlib import Path
 
 import holidays as holidays_lib
 import numpy as np
@@ -28,6 +29,8 @@ NUMERIC_FEATURE_COLUMNS: tuple[str, ...] = (
     "period_cos",
     "month",
     "has_public_holiday",
+    "temp_mean_c",
+    "precip_sum_mm",
 )
 
 CATEGORICAL_FEATURE_COLUMNS: tuple[str, ...] = (
@@ -36,6 +39,45 @@ CATEGORICAL_FEATURE_COLUMNS: tuple[str, ...] = (
 )
 
 ALL_FEATURE_COLUMNS: tuple[str, ...] = NUMERIC_FEATURE_COLUMNS + CATEGORICAL_FEATURE_COLUMNS
+
+
+def _merge_weather_features(
+    panel: pd.DataFrame,
+    weather_path: str | Path | None = None,
+    weather_df: pd.DataFrame | None = None,
+) -> pd.DataFrame:
+    """Left-merge optional city weather by city and period_start."""
+    work = panel.copy()
+
+    if weather_df is None and weather_path is not None:
+        path = Path(weather_path)
+        weather_df = None if not path.exists() else pd.read_parquet(path)
+
+    if weather_df is not None:
+        required = {"city", "period_start", "temp_mean_c", "precip_sum_mm"}
+        if required.issubset(weather_df.columns):
+            weather = weather_df[["city", "period_start", "temp_mean_c", "precip_sum_mm"]].copy()
+            weather["city"] = weather["city"].astype(str)
+            weather["period_start"] = pd.to_datetime(
+                weather["period_start"], errors="coerce"
+            ).dt.normalize()
+            work["city"] = work["city"].astype(str)
+            work["period_start"] = pd.to_datetime(work["period_start"])
+            weather = weather.drop_duplicates(["city", "period_start"])
+            work = work.merge(
+                weather,
+                on=["city", "period_start"],
+                how="left",
+                validate="many_to_one",
+            )
+
+    for column in ("temp_mean_c", "precip_sum_mm"):
+        if column not in work.columns:
+            work[column] = 0.0
+        else:
+            work[column] = work[column].fillna(0.0).astype(float)
+
+    return work
 
 
 def _complete_panel_grid(df: pd.DataFrame) -> pd.DataFrame:
@@ -80,6 +122,8 @@ def build_features(
     lags: Sequence[int] = (1, 2, 4, 52),
     rolling_windows: Sequence[int] = (4, 12),
     dropna_lags: bool = True,
+    weather_path: str | Path | None = None,
+    weather_df: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Build strictly causal tabular features from a Common Schema DataFrame."""
     if canonical_df.empty:
@@ -142,6 +186,8 @@ def build_features(
     unique_periods = panel["period_start"].drop_duplicates()
     holiday_map = {ts: _period_has_holiday(ts) for ts in unique_periods}
     panel["has_public_holiday"] = panel["period_start"].map(holiday_map).astype(float)
+
+    panel = _merge_weather_features(panel, weather_path=weather_path, weather_df=weather_df)
 
     if dropna_lags:
         # Fill long seasonal lag_52 with rolling_mean_12 so shorter histories remain usable

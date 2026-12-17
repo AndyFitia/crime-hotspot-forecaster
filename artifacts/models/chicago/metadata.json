@@ -1,7 +1,7 @@
 {
   "city": "chicago",
   "model_name": "hist_gradient_boosting_poisson",
-  "trained_at": "2026-12-04T18:08:22.598614+00:00",
+  "trained_at": "2026-12-17T18:12:04.871136+00:00",
   "train_end": "2024-12-31",
   "val_end": "2025-12-31",
   "feature_columns": [
@@ -16,19 +16,21 @@
     "period_cos",
     "month",
     "has_public_holiday",
+    "temp_mean_c",
+    "precip_sum_mm",
     "area_id",
     "crime_family"
   ],
   "val_metrics": {
-    "mae": 2.748376046827781,
-    "area_period_mae": 7.492073659714224,
-    "poisson_deviance": 1.3617209719439078,
-    "top10_hit_rate": 0.8846153846153845
+    "mae": 2.753371050401802,
+    "area_period_mae": 7.507029196338468,
+    "poisson_deviance": 1.3629195285127622,
+    "top10_hit_rate": 0.8865384615384614
   },
   "test_metrics": {
-    "mae": 2.7323510300719036,
-    "area_period_mae": 7.548044505464657,
-    "poisson_deviance": 1.3750024670476095,
+    "mae": 2.7280117837479385,
+    "area_period_mae": 7.488841653689164,
+    "poisson_deviance": 1.3722937343196262,
     "top10_hit_rate": 0.8783783783783784
   },
   "baseline_val_metrics": {
