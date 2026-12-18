@@ -50,8 +50,8 @@ stages:
       size: 4779
     - path: src/crime_forecaster/data/weather.py
       hash: md5
-      md5: d98434ef52ac40009edcdd86729d5a23
-      size: 3900
+      md5: 7b28e8b6c5311da25d2439a058d546bd
+      size: 3923
     params:
       params.yaml:
         ingest.end_date: '2026-09-20'
@@ -59,40 +59,43 @@ stages:
     outs:
     - path: data/processed/chicago_weather.parquet
       hash: md5
-      md5: 0eee260caf07c8be1cf77609b7fd231d
-      size: 7816
+      md5: be9f92c1513ee4bc9741808993a237c3
+      size: 7819
   train_chicago:
-    cmd: uv run crime-train --city chicago --model 
-      hist_gradient_boosting_poisson
+    cmd: uv run crime-train --city chicago --model all
     deps:
     - path: configs/pipeline.yaml
       hash: md5
-      md5: e0ac4c87991ea02c542149053027dbb1
-      size: 1089
+      md5: 0536e35037d423f3cb14d858084ac42b
+      size: 1219
     - path: data/processed/chicago.parquet
       hash: md5
       md5: 781a1e9a652074e9a1cd7280b09576d1
       size: 184263
+    - path: data/processed/chicago_weather.parquet
+      hash: md5
+      md5: be9f92c1513ee4bc9741808993a237c3
+      size: 7819
     - path: src/crime_forecaster/features/builder.py
       hash: md5
-      md5: 20217ea0f7d85102f14d6653149185ec
-      size: 5765
+      md5: 81536dc5301d85ec0da69afc277a1c38
+      size: 7532
     - path: src/crime_forecaster/modeling/train.py
       hash: md5
-      md5: e1e92ee92c2d0b8028ce7eff39bd0504
-      size: 11025
+      md5: b5a24fcde96095ba9b3de56ca069e417
+      size: 14316
     params:
       params.yaml:
-        train.model_name: hist_gradient_boosting_poisson
+        train.model_name: all
     outs:
     - path: artifacts/models/chicago/metadata.json
       hash: md5
-      md5: 23cc697e6868cf0e26f3a584bf0b79c3
-      size: 2234
+      md5: 71c1ac11ea9f348c6b061dcf729a4546
+      size: 2275
     - path: artifacts/models/chicago/model.pkl
       hash: md5
-      md5: 52309d8d5075ee4d0f85e204c2b549b6
-      size: 576366
+      md5: 7c7e59d90f5c29d2b7e88defea6b576a
+      size: 733246
   ingest_san_francisco:
     cmd: uv run crime-ingest --city san_francisco --start 2021-01-01 --end 
       2026-09-20
