@@ -4,7 +4,7 @@ This directory holds exploratory data analysis (EDA) notebooks for inspecting cl
 
 ## Conventions
 
-- **Naming:** `NN_topic_city.ipynb` (for example, `01_eda_chicago.ipynb`, `02_eda_san_francisco.ipynb`).
+- **Topic-based & parameterized (never duplicate per city):** Because every location shares the exact same Common Schema (`<city>.parquet`) and weather schema (`<city>_weather.parquet`), single-city EDA lives in one reusable notebook—[01_eda_city.ipynb](01_eda_city.ipynb). Change `CITY = "chicago"` in the top `parameters` cell to inspect any configured location (`chicago`, `san_francisco`, `toronto`, `uk_met`, `madagascar`). Add new numbered notebooks (`02_...`) only for distinct analysis topics (such as cross-city comparison).
 - **One-way dependency rule:** Notebooks may import from `crime_forecaster.*` (such as `validate_canonical_dataframe` and `build_features`). Production modules under `src/` must never import from `notebooks/`.
 - **Clean Git diffs:** Always clear cell outputs before committing so embedded charts and interactive HTML do not bloat repository history:
   ```bash
@@ -16,6 +16,8 @@ This directory holds exploratory data analysis (EDA) notebooks for inspecting cl
 
 ```bash
 make setup-eda
-uvx dvc pull ingest_chicago
+uvx dvc pull ingest_chicago ingest_chicago_weather   # Or e.g. ingest_san_francisco ingest_san_francisco_weather
 make lab
 ```
+
+Inside `01_eda_city.ipynb`, set `CITY = "<city>"` in cell 1 and run all cells.
