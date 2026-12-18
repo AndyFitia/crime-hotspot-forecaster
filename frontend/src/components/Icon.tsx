@@ -90,6 +90,7 @@ const iconPaths: Record<string, ReactNode> = {
       <path d="m5 3 1 3m-4 3 3 1m5-7-1 3" />
     </>
   ),
+  check: <path d="M20 6 9 17l-5-5" />,
 };
 
 interface IconProps {

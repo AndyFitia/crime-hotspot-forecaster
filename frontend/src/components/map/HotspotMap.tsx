@@ -31,7 +31,7 @@ function createAreaTooltip(
   title.textContent = areaName;
   const details = document.createElement("span");
   details.textContent = forecast
-    ? `${forecast.predicted_count.toFixed(1)} predicted incidents · 95% CI ${forecast.lower_bound.toFixed(0)}–${forecast.upper_bound.toFixed(0)}`
+    ? `${forecast.predicted_count.toFixed(1)} predicted incidents · 95% prediction interval: ${forecast.lower_bound.toFixed(0)}–${forecast.upper_bound.toFixed(0)}`
     : "No forecast available";
   container.append(title, details);
   return container;

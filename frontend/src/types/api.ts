@@ -3,6 +3,14 @@
 export type TimeStep = "week" | "month";
 export type TargetScope = "reported_crime" | "unrest_and_political_violence";
 
+export type CrimeFamily =
+  | "all"
+  | "violent"
+  | "property"
+  | "vehicle"
+  | "drugs"
+  | "public_order";
+
 export interface CitySummary {
   city: string;
   display_name: string;

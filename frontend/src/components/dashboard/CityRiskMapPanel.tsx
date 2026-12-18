@@ -51,7 +51,11 @@ export function CityRiskMapPanel({
 
         <div className="map-context-pill">
           <span className="map-live-dot" />
-          <strong>City risk map</strong>
+          <strong>
+            {activeCity?.target_scope === "unrest_and_political_violence"
+              ? "Regional unrest map"
+              : "Reported incidents map"}
+          </strong>
           <span className="map-context-separator">·</span>
           <span>{activeCity?.display_name ?? "Loading location"}</span>
         </div>

@@ -16,6 +16,7 @@ import { getHighestForecast } from "./components/dashboard/dashboardUtils";
 import type { Theme } from "./types/dashboard";
 import type {
   CitySummary,
+  CrimeFamily,
   ExplainResponse,
   ForecastResponse,
   MonitoringResponse,
@@ -28,6 +29,8 @@ const isWideScreen = () =>
 export function App() {
   const [cities, setCities] = useState<CitySummary[]>([]);
   const [selectedCityKey, setSelectedCityKey] = useState<string>("chicago");
+  const [selectedCrimeFamily, setSelectedCrimeFamily] =
+    useState<CrimeFamily>("all");
   const [forecast, setForecast] = useState<ForecastResponse | null>(null);
   const [monitoring, setMonitoring] = useState<MonitoringResponse | null>(null);
   const [selectedAreaId, setSelectedAreaId] = useState<string | null>(null);
@@ -96,7 +99,7 @@ export function App() {
     setSelectedAreaId(null);
 
     Promise.all([
-      fetchForecast(selectedCityKey),
+      fetchForecast(selectedCityKey, selectedCrimeFamily),
       fetchMonitoring(selectedCityKey),
     ])
       .then(([nextForecast, nextMonitoring]) => {
@@ -118,7 +121,7 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [selectedCityKey, refreshKey]);
+  }, [selectedCityKey, selectedCrimeFamily, refreshKey]);
 
   useEffect(() => {
     if (!selectedAreaId) {
@@ -131,7 +134,10 @@ export function App() {
     setExplanation(null);
     setExplainError(null);
 
-    fetchExplanation(selectedCityKey, selectedAreaId)
+    const explainFamily =
+      selectedCrimeFamily === "all" ? "property" : selectedCrimeFamily;
+
+    fetchExplanation(selectedCityKey, selectedAreaId, explainFamily)
       .then((result) => {
         if (cancelled) return;
 
@@ -155,7 +161,7 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [selectedCityKey, selectedAreaId]);
+  }, [selectedCityKey, selectedAreaId, selectedCrimeFamily]);
 
   const activeCity =
     cities.find((city) => city.city === selectedCityKey) ?? null;
@@ -183,7 +189,11 @@ export function App() {
   const isDrifted = monitoring?.status.should_retrain ?? false;
 
   return (
-    <div className="app-shell app-shell--map-workspace">
+    <div
+      className={`app-shell app-shell--map-workspace ${
+        leftPanelOpen ? "has-left-panel" : "is-left-panel-closed"
+      } ${rightPanelOpen ? "has-right-panel" : "is-right-panel-closed"}`}
+    >
       <CityRiskMapPanel
         activeCity={activeCity}
         forecast={forecast}
@@ -261,6 +271,8 @@ export function App() {
             onSearchTermChange={setSearchTerm}
             isLoading={isLoading}
             onClose={() => setLeftPanelOpen(false)}
+            selectedCrimeFamily={selectedCrimeFamily}
+            onCrimeFamilyChange={setSelectedCrimeFamily}
           />
         </div>
       )}
