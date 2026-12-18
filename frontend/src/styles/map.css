@@ -500,6 +500,16 @@ body,
   letter-spacing: -0.035em;
 }
 
+.app-shell--map-workspace .floating-sidebar .floating-panel-heading {
+  margin-bottom: 14px;
+}
+
+.app-shell--map-workspace .floating-panel-heading .sidebar-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .app-shell--map-workspace .inspector-column {
   flex: 1 1 auto;
   gap: 11px;

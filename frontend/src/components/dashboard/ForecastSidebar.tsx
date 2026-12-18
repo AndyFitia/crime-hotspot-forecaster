@@ -1,4 +1,3 @@
-import { BrandLogo } from "../BrandLogo";
 import { Icon } from "../Icon";
 import type { AreaForecast, CitySummary, CrimeFamily } from "../../types/api";
 import { formatDelta, getRiskLevel, numberFormat } from "./dashboardUtils";
@@ -43,14 +42,15 @@ export function ForecastSidebar({
       id="priority-areas-panel"
       aria-label="Priority forecast areas"
     >
-      <div className="brand-lockup">
-        <div className="brand-mark" aria-hidden="true">
-          <BrandLogo />
-        </div>
-
-        <div className="brand-wordmark">
-          <strong>Crime Hotspot</strong>
-          <span>FORECASTER</span>
+      <div className="floating-panel-heading">
+        <div>
+          <span className="eyebrow">SPATIAL EXPLORER</span>
+          <div className="sidebar-title-row">
+            <strong>Forecast explorer</strong>
+            <span className="live-indicator">
+              <i /> LIVE
+            </span>
+          </div>
         </div>
 
         <button
@@ -62,15 +62,6 @@ export function ForecastSidebar({
         >
           <Icon name="x" size={16} />
         </button>
-      </div>
-
-      <div className="sidebar-intro">
-        <div className="sidebar-section-title">
-          <span>Forecast explorer</span>
-          <span className="live-indicator">
-            <i /> LIVE
-          </span>
-        </div>
       </div>
 
       <section className="sidebar-filters" aria-label="Forecast filters">
