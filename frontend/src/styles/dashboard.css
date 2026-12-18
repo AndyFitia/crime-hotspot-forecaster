@@ -30,9 +30,10 @@
   place-items: center;
   width: 39px;
   height: 39px;
+  overflow: hidden;
   color: #fff;
   border-radius: 13px;
-  background: linear-gradient(145deg, #2d839b, #285c7d);
+  background: transparent;
   box-shadow: 0 6px 13px rgba(35, 107, 137, 0.2);
 }
 

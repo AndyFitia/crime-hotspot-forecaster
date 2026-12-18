@@ -1,3 +1,4 @@
+import { BrandLogo } from "../BrandLogo";
 import { Icon } from "../Icon";
 import type { AreaForecast, CitySummary, CrimeFamily } from "../../types/api";
 import { formatDelta, getRiskLevel, numberFormat } from "./dashboardUtils";
@@ -44,7 +45,7 @@ export function ForecastSidebar({
     >
       <div className="brand-lockup">
         <div className="brand-mark" aria-hidden="true">
-          <Icon name="radar" size={23} />
+          <BrandLogo />
         </div>
 
         <div className="brand-wordmark">

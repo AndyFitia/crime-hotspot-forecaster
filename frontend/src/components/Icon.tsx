@@ -4,10 +4,9 @@ const iconPaths: Record<string, ReactNode> = {
   radar: (
     <>
       <circle cx="12" cy="12" r="9" />
-      <path d="M12 3v9l6.4 6.4" />
-      <path d="M12 12 4.8 7.2" />
-      <path d="M12 12h9" />
-      <circle cx="12" cy="12" r="1.5" />
+      <circle cx="12" cy="12" r="5" />
+      <path d="M12 12 18.4 5.6" />
+      <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
     </>
   ),
   "map-pin": (
