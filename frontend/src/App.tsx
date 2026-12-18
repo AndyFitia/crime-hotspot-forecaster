@@ -134,7 +134,10 @@ export function App() {
     setExplanation(null);
     setExplainError(null);
 
-    fetchExplanation(selectedCityKey, selectedAreaId, selectedCrimeFamily)
+    const explainFamily =
+      selectedCrimeFamily === "all" ? "property" : selectedCrimeFamily;
+
+    fetchExplanation(selectedCityKey, selectedAreaId, explainFamily)
       .then((result) => {
         if (cancelled) return;
 

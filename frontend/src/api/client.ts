@@ -36,7 +36,7 @@ export async function fetchForecast(
 export async function fetchExplanation(
   city: string,
   areaId: string,
-  crimeFamily: CrimeFamily = "all",
+  crimeFamily: CrimeFamily = "property",
 ): Promise<ExplainResponse> {
   const params = new URLSearchParams({
     city,
