@@ -219,6 +219,8 @@ def test_benchmark_cli_accepts_external_model_path(
             **{column: [float(index + 1)] for index, column in enumerate(NUMERIC_FEATURE_COLUMNS)},
         }
     ).to_parquet(data_path, index=False)
+    weather_path = tmp_path / "data" / "processed" / "chicago_weather.parquet"
+    weather_path.write_bytes(b"placeholder")
 
     model_path = tmp_path / "models" / "random_forest" / "model.pkl"
     model_path.parent.mkdir(parents=True)
@@ -255,10 +257,18 @@ def test_benchmark_cli_accepts_external_model_path(
         "get_city_config",
         lambda _city, _configs_dir: SimpleNamespace(country_code="US"),
     )
+    seen_weather_paths: list[Path | None] = []
+
+    def stub_build_features(
+        frame: pd.DataFrame, country_code: str, weather_path: Path | None = None
+    ) -> pd.DataFrame:
+        seen_weather_paths.append(weather_path)
+        return frame
+
     monkeypatch.setattr(
         benchmark_module,
         "build_features",
-        lambda frame, country_code: frame,
+        stub_build_features,
     )
     monkeypatch.setattr(
         benchmark_module,
@@ -305,6 +315,7 @@ def test_benchmark_cli_accepts_external_model_path(
     payload = json.loads(output_path.read_text(encoding="utf-8"))
     assert payload["city"] == "chicago"
     assert payload["model_name"] == "random_forest"
+    assert seen_weather_paths == [weather_path]
     assert json.loads(capsys.readouterr().out)["model_name"] == "random_forest"
 
 

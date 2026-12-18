@@ -13,6 +13,7 @@ from typing import Any
 import joblib
 import numpy as np
 import pandas as pd
+from dotenv import load_dotenv
 
 from crime_forecaster.core.config import get_city_config, get_settings, load_pipeline_config
 from crime_forecaster.features.builder import (
@@ -222,6 +223,7 @@ def main() -> None:
     )
     args = parser.parse_args()
 
+    load_dotenv(override=False)
     settings = get_settings()
     pipeline_config = load_pipeline_config(settings.configs_dir)
     xai_config = pipeline_config["xai_audit"]
@@ -241,7 +243,13 @@ def main() -> None:
     if not model_path.is_file():
         parser.error(f"Trained model not found: {model_path}; train the city model first")
 
-    featured = build_features(pd.read_parquet(data_path), country_code=city_config.country_code)
+    weather_candidate = settings.data_dir / "processed" / f"{args.city}_weather.parquet"
+    weather_path = weather_candidate if weather_candidate.is_file() else None
+    featured = build_features(
+        pd.read_parquet(data_path),
+        country_code=city_config.country_code,
+        weather_path=weather_path,
+    )
     split_config = pipeline_config["temporal_split"]
     splits = temporal_train_val_test_split(
         featured,
