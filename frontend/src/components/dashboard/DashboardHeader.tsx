@@ -1,5 +1,6 @@
 import type { Theme } from "../../types/dashboard";
 import type { ForecastResponse, MonitoringResponse } from "../../types/api";
+import { BrandLogo } from "../BrandLogo";
 import { Icon } from "../Icon";
 
 interface DashboardHeaderProps {
@@ -33,7 +34,7 @@ export function DashboardHeader({
     <header className="dashboard-header map-workspace-toolbar">
       <div className="toolbar-brand" aria-label="Crime Hotspot Forecaster">
         <div className="brand-mark" aria-hidden="true">
-          <Icon name="radar" size={22} />
+          <BrandLogo />
         </div>
         <div className="brand-wordmark">
           <strong>Crime Hotspot</strong>
