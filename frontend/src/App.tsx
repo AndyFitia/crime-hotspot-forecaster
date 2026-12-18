@@ -219,13 +219,13 @@ export function App() {
           )
         }
         onToggleLeftPanel={() => {
-          if (window.matchMedia("(max-width: 760px)").matches) {
+          if (window.matchMedia("(max-width: 1120px)").matches) {
             setRightPanelOpen(false);
           }
           setLeftPanelOpen((open) => !open);
         }}
         onToggleRightPanel={() => {
-          if (window.matchMedia("(max-width: 760px)").matches) {
+          if (window.matchMedia("(max-width: 1120px)").matches) {
             setLeftPanelOpen(false);
           }
           setRightPanelOpen((open) => !open);
@@ -305,6 +305,8 @@ export function App() {
             explainLoading={explainLoading}
             explainError={explainError}
             monitoring={monitoring}
+            modelName={forecast?.model_name ?? null}
+            isDemoFallback={forecast?.is_demo_fallback ?? false}
           />
         </aside>
       )}

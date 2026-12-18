@@ -597,52 +597,13 @@
   background: var(--surface-muted);
 }
 
-.ethics-banner {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  margin: 0 0 14px;
-  padding: 11px 14px;
-  border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--border));
-  border-radius: 10px;
-  background: var(--accent-soft);
-}
-
+/* Warning variant retained alongside the compact banner definition below. */
 .ethics-banner--warning {
   border-color: color-mix(in srgb, var(--orange) 30%, var(--border));
   background: var(--orange-soft);
 }
-
-.ethics-icon {
-  display: grid;
-  place-items: center;
-  flex: 0 0 30px;
-  height: 30px;
-  color: var(--accent);
-  border-radius: 9px;
-  background: var(--surface);
-}
-
 .ethics-banner--warning .ethics-icon {
   color: var(--orange);
-}
-
-.ethics-copy {
-  flex: 1;
-  min-width: 0;
-}
-
-.ethics-copy strong {
-  color: var(--text);
-  font-size: 10px;
-  font-weight: 750;
-}
-
-.ethics-copy p {
-  margin: 3px 0 0;
-  color: var(--text-secondary);
-  font-size: 9px;
-  line-height: 1.45;
 }
 
 /* Compact ethics banner */
@@ -1425,6 +1386,59 @@
 
 .monitor-heading > svg {
   color: var(--accent);
+}
+
+.model-identity {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-soft);
+}
+.model-identity > div {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.model-identity__label {
+  color: var(--muted);
+  font-size: 8px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.model-identity strong {
+  color: var(--text);
+  font-size: 11px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.model-identity code {
+  color: var(--text-secondary);
+  font-size: 8px;
+  overflow-wrap: anywhere;
+}
+.model-mode {
+  flex: 0 0 auto;
+  padding: 5px 7px;
+  border-radius: 6px;
+  font-size: 8px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.model-mode--live {
+  color: var(--green);
+  background: var(--green-soft);
+}
+.model-mode--demo {
+  color: var(--violet);
+  background: var(--violet-soft);
 }
 
 .monitor-main {

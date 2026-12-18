@@ -15,6 +15,8 @@ interface AreaInspectorProps {
   explainLoading: boolean;
   explainError: string | null;
   monitoring: MonitoringResponse | null;
+  modelName: string | null;
+  isDemoFallback: boolean;
 }
 
 export function AreaInspector({
@@ -24,6 +26,8 @@ export function AreaInspector({
   explainLoading,
   explainError,
   monitoring,
+  modelName,
+  isDemoFallback,
 }: AreaInspectorProps) {
   return (
     <div className="inspector-column" aria-label="Selected area details">
@@ -36,7 +40,13 @@ export function AreaInspector({
         loading={explainLoading}
         error={explainError}
       />
-      {monitoring && <ModelMonitoringCard monitoring={monitoring} />}
+      {monitoring && (
+        <ModelMonitoringCard
+          monitoring={monitoring}
+          modelName={modelName}
+          isDemoFallback={isDemoFallback}
+        />
+      )}
     </div>
   );
 }

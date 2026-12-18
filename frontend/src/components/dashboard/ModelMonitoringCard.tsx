@@ -3,9 +3,24 @@ import { Icon } from "../Icon";
 
 interface ModelMonitoringCardProps {
   monitoring: MonitoringResponse;
+  modelName: string | null;
+  isDemoFallback: boolean;
 }
 
-export function ModelMonitoringCard({ monitoring }: ModelMonitoringCardProps) {
+function formatModelName(value: string | null): string {
+  if (!value) return "Model information unavailable";
+  return value
+    .split(/[_\s-]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+export function ModelMonitoringCard({
+  monitoring,
+  modelName,
+  isDemoFallback,
+}: ModelMonitoringCardProps) {
   const driftShare = monitoring.status.drifted_feature_share * 100;
 
   return (
@@ -14,6 +29,20 @@ export function ModelMonitoringCard({ monitoring }: ModelMonitoringCardProps) {
         <span className="eyebrow">MODEL OPERATIONS</span>
         <Icon name="activity" size={16} />
       </div>
+
+      <div className="model-identity">
+        <div>
+          <span className="model-identity__label">Active model</span>
+          <strong>{formatModelName(modelName)}</strong>
+          {modelName && <code title={modelName}>{modelName}</code>}
+        </div>
+        <span
+          className={`model-mode ${isDemoFallback ? "model-mode--demo" : "model-mode--live"}`}
+        >
+          {isDemoFallback ? "Demo fallback" : "Real model"}
+        </span>
+      </div>
+
       <div className="monitor-main">
         <strong>{driftShare.toFixed(1)}%</strong>
         <span>Feature drift detected</span>
