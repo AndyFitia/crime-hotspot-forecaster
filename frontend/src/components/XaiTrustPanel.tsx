@@ -91,8 +91,9 @@ export function XaiTrustPanel({
             {(audit.trust_score * 100).toFixed(0)}
             <small>%</small>
           </strong>
-          <span>Trust score</span>
+          <span>Trust score T(x)</span>
         </div>
+
         <div className="trust-score-detail">
           <div className="trust-score-track">
             <i
@@ -100,23 +101,33 @@ export function XaiTrustPanel({
                 width: `${Math.max(0, Math.min(100, audit.trust_score * 100))}%`,
               }}
             />
+            <span className="trust-threshold-marker" />
           </div>
-          <p>Composite score from robustness and explanation fidelity.</p>
+
+          <div className="trust-threshold-labels">
+            <span>0%</span>
+            <strong>75% certification threshold</strong>
+            <span>100%</span>
+          </div>
+
+          <p>Certification requires meeting the model's trust threshold.</p>
         </div>
       </div>
 
       <div className="trust-metrics">
         <div>
-          <span>Robustness</span>
+          <span>Robustness R(x)</span>
           <strong>{(audit.robustness * 100).toFixed(0)}%</strong>
         </div>
+
         <div>
-          <span>Fidelity</span>
+          <span>Fidelity F(x)</span>
           <strong>{(audit.fidelity * 100).toFixed(0)}%</strong>
         </div>
+
         <div>
-          <span>Forecast</span>
-          <strong>{explanation.predicted_count.toFixed(1)}</strong>
+          <span>Trust Score T(x)</span>
+          <strong>{(audit.trust_score * 100).toFixed(0)}%</strong>
         </div>
       </div>
 

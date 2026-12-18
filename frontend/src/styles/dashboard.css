@@ -1099,6 +1099,38 @@
   background: linear-gradient(90deg, var(--teal), var(--accent));
 }
 
+.trust-score-track {
+  position: relative;
+}
+
+.trust-threshold-marker {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  left: 75%;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--text);
+  opacity: 0.8;
+  transform: translateX(-1px);
+}
+
+.trust-threshold-labels {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 7px;
+}
+
+.trust-threshold-labels strong {
+  color: var(--text-secondary);
+  font-size: 7px;
+  font-weight: 700;
+}
+
 .trust-score-detail p {
   margin: 6px 0 0;
   color: var(--muted);
