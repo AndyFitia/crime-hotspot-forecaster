@@ -94,11 +94,17 @@ class ForecastService:
         model_path = self.settings.artifacts_dir / "models" / city / "model.pkl"
         meta_path = self.settings.artifacts_dir / "models" / city / "metadata.json"
         data_path = self.settings.data_dir / "processed" / f"{city}.parquet"
+        weather_candidate = self.settings.data_dir / "processed" / f"{city}_weather.parquet"
+        weather_path = weather_candidate if weather_candidate.exists() else None
 
         if model_path.exists() and data_path.exists():
             model = joblib.load(model_path)
             canonical_df = pd.read_parquet(data_path)
-            featured = build_features(canonical_df, country_code=cfg.country_code)
+            featured = build_features(
+                canonical_df,
+                country_code=cfg.country_code,
+                weather_path=weather_path,
+            )
             meta: dict[str, Any] = (
                 json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
             )
