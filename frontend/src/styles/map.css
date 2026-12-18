@@ -1348,3 +1348,17 @@ body,
     overflow-y: auto;
   }
 }
+
+@media (min-width: 761px) {
+  .app-shell--map-workspace.is-left-panel-closed .map-overlay-label {
+    left: var(--workspace-gutter);
+  }
+
+  .app-shell--map-workspace.is-right-panel-closed .map-legend--floating {
+    right: var(--workspace-gutter);
+  }
+
+  .app-shell--map-workspace.is-right-panel-closed .map-overlay-note {
+    right: var(--workspace-gutter);
+  }
+}
