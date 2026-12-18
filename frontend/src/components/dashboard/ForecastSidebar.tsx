@@ -181,7 +181,15 @@ export function ForecastSidebar({
 
                   <span className="area-value">
                     <strong>{numberFormat.format(item.predicted_count)}</strong>
-                    <small>{formatDelta(item.delta_pct)}</small>
+
+                    <small className="area-interval">
+                      95% PI: {numberFormat.format(item.lower_bound)}–
+                      {numberFormat.format(item.upper_bound)}
+                    </small>
+
+                    <small className="area-delta">
+                      {formatDelta(item.delta_pct)} vs previous
+                    </small>
                   </span>
                 </button>
               );
