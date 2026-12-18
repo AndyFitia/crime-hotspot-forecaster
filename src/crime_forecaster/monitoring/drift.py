@@ -103,7 +103,13 @@ def main() -> None:
 
     city_config = get_city_config(city, settings.configs_dir)
     source_df = pd.read_parquet(input_path)
-    featured = build_features(source_df, country_code=city_config.country_code)
+    weather_candidate = settings.data_dir / "processed" / f"{city}_weather.parquet"
+    weather_path = weather_candidate if weather_candidate.is_file() else None
+    featured = build_features(
+        source_df,
+        country_code=city_config.country_code,
+        weather_path=weather_path,
+    )
     period_starts = pd.to_datetime(featured["period_start"])
     reference_df = featured.loc[period_starts <= ref_end].copy()
     current_df = featured.loc[period_starts >= cur_start].copy()
