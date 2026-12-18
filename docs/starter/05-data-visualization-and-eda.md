@@ -22,15 +22,15 @@ In production machine learning projects, visualization is split across **four di
 
 ## 2. Clean EDA Best Practices
 
-1. Put exploratory notebooks under `notebooks/` (e.g., `notebooks/01_eda_chicago.ipynb`), never inside `src/`.
+1. Put exploratory notebooks under `notebooks/` (using the parameterized [01_eda_city.ipynb](../../notebooks/01_eda_city.ipynb) template for single-city checks), never inside `src/`.
 2. Never import notebook code into `src/`—if an analysis reveals a useful rule (such as dropping `"0"` and `"None"` area IDs), move that logic into `src/crime_forecaster/data/` with unit tests.
 3. Clear heavy cell outputs or avoid committing multi-megabyte HTML dashboards to Git.
 
 ---
 
-## 3. Five Essential EDA Checks for `notebooks/01_eda_chicago.ipynb`
+## 3. Five Essential EDA Checks for `notebooks/01_eda_city.ipynb`
 
-After pulling Chicago data (`uvx dvc pull ingest_chicago`), run these 5 checks in a notebook to inspect the dataset before modeling:
+After pulling a city's data (`uvx dvc pull ingest_chicago`), set `CITY = "chicago"` (or `"san_francisco"`, etc.) and run these checks in [01_eda_city.ipynb](../../notebooks/01_eda_city.ipynb) before modeling:
 
 ### Check 1: Integrity & Coverage
 ```python
