@@ -182,3 +182,57 @@ def test_cors_origin_regex_allows_vercel_preview_origins(
     finally:
         monkeypatch.delenv("CORS_ORIGIN_REGEX", raising=False)
         get_settings.cache_clear()
+
+
+def test_forecast_service_loads_weather_features_when_present(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import pandas as pd
+
+    from crime_forecaster.api import registry as registry_mod
+    from crime_forecaster.core.config import Settings, get_settings
+    from crime_forecaster.data.cli import generate_synthetic_city_dataset
+    from crime_forecaster.modeling.train import train_city_model
+
+    data_dir = tmp_path / "data"
+    artifacts_dir = tmp_path / "artifacts"
+    processed_dir = data_dir / "processed"
+    processed_dir.mkdir(parents=True)
+
+    canonical_df = generate_synthetic_city_dataset(city="chicago", n_areas=4, n_weeks=65, seed=7)
+    canonical_df.to_parquet(processed_dir / "chicago.parquet", index=False)
+
+    periods = sorted(canonical_df["period_start"].unique())
+    weather_df = pd.DataFrame(
+        {
+            "city": ["chicago"] * len(periods),
+            "period_start": periods,
+            "time_step": ["week"] * len(periods),
+            "temp_mean_c": [18.5] * len(periods),
+            "precip_sum_mm": [6.25] * len(periods),
+        }
+    )
+    weather_path = processed_dir / "chicago_weather.parquet"
+    weather_df.to_parquet(weather_path, index=False)
+
+    train_city_model(
+        city="chicago",
+        canonical_df=canonical_df,
+        model_name="poisson_regression",
+        output_dir=artifacts_dir / "models" / "chicago",
+        weather_path=weather_path,
+    )
+
+    base_settings = get_settings()
+    custom_settings = Settings(
+        data_dir=data_dir,
+        artifacts_dir=artifacts_dir,
+        configs_dir=base_settings.configs_dir,
+    )
+    monkeypatch.setattr(registry_mod, "get_settings", lambda: custom_settings)
+
+    service = registry_mod.ForecastService()
+    bundle = service.get_bundle("chicago")
+    assert bundle.is_demo_fallback is False
+    assert (bundle.featured_history["temp_mean_c"] == 18.5).all()
+    assert (bundle.featured_history["precip_sum_mm"] == 6.25).all()
