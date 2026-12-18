@@ -34,7 +34,7 @@ class OpenMeteoWeatherClient:
             )
             payload = response.json()
         else:
-            with httpx.Client(timeout=30.0) as client:
+            with httpx.Client(timeout=30.0, follow_redirects=True) as client:
                 response = get_with_retry(
                     client, self.ARCHIVE_URL, params=params, source_label=source_label
                 )

@@ -26,6 +26,32 @@ stages:
     outs:
       - data/processed/chicago_weather.parquet
 
+  ingest_san_francisco:
+    cmd: uv run crime-ingest --city san_francisco --start ${ingest.start_date} --end ${ingest.end_date}
+    deps:
+      - src/crime_forecaster/data/base.py
+      - src/crime_forecaster/data/adapters/socrata.py
+      - configs/cities/san_francisco.yaml
+      - configs/maps/san_francisco_categories.csv
+    params:
+      - ingest.start_date
+      - ingest.end_date
+    outs:
+      - data/processed/san_francisco.parquet
+
+  ingest_san_francisco_weather:
+    cmd: uv run crime-ingest-weather --city san_francisco --start ${ingest.start_date} --end ${ingest.end_date}
+    deps:
+      - src/crime_forecaster/data/weather.py
+      - src/crime_forecaster/data/http.py
+      - src/crime_forecaster/data/validation.py
+      - configs/cities/san_francisco.yaml
+    params:
+      - ingest.start_date
+      - ingest.end_date
+    outs:
+      - data/processed/san_francisco_weather.parquet
+
   train_chicago:
     cmd: uv run crime-train --city chicago --model ${train.model_name}
     deps:

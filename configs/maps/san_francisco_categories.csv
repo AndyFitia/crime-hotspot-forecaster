@@ -3,14 +3,48 @@ Assault,violent
 Homicide,violent
 Robbery,violent
 Offences Against The Family And Children,violent
+Sex Offense,violent
+Rape,violent
+"Human Trafficking (A), Commercial Sex Acts",violent
+"Human Trafficking, Commercial Sex Acts",violent
+"Human Trafficking (B), Involuntary Servitude",violent
 Larceny Theft,property
 Burglary,property
 Malicious Mischief,property
 Fraud,property
 Arson,property
+Stolen Property,property
+Forgery And Counterfeiting,property
+Vandalism,property
+Embezzlement,property
 Motor Vehicle Theft,vehicle
+Motor Vehicle Theft?,vehicle
+Recovered Vehicle,vehicle
 Drug Offense,drugs
 Drug Violation,drugs
 Weapons Offense,public_order
+Weapons Offence,public_order
+Weapons Carrying Etc,public_order
 Disorderly Conduct,public_order
 Other Miscellaneous,public_order
+Non-Criminal,public_order
+Warrant,public_order
+Lost Property,public_order
+Missing Person,public_order
+Suspicious Occ,public_order
+Suspicious,public_order
+Miscellaneous Investigation,public_order
+Other,public_order
+Other Offenses,public_order
+Traffic Violation Arrest,public_order
+Traffic Collision,public_order
+Case Closure,public_order
+Courtesy Report,public_order
+Fire Report,public_order
+Vehicle Impounded,public_order
+Vehicle Misplaced,public_order
+Prostitution,public_order
+Suicide,public_order
+Civil Sidewalks,public_order
+Liquor Laws,public_order
+Gambling,public_order

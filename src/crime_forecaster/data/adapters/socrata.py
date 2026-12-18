@@ -25,7 +25,7 @@ class SocrataAdapter(BaseCrimeAdapter):
     MAX_RETRIES: int = 4
     BASE_RETRY_DELAY_SECONDS: float = 1.0
     MAX_RETRY_DELAY_SECONDS: float = 60.0
-    RETRYABLE_STATUS_CODES: frozenset[int] = frozenset({429, 500, 502, 503, 504})
+    RETRYABLE_STATUS_CODES: frozenset[int] = frozenset({428, 429, 500, 502, 503, 504})
 
     @staticmethod
     def _iter_quarters(start_date: date, end_date: date) -> Iterator[tuple[int, int, date, date]]:
@@ -199,7 +199,7 @@ class SocrataAdapter(BaseCrimeAdapter):
         ref_today = today or date.today()
 
         frames: list[pd.DataFrame] = []
-        with httpx.Client(timeout=60.0, headers=headers) as client:
+        with httpx.Client(timeout=60.0, headers=headers, follow_redirects=True) as client:
             for year, quarter, q_start, q_end in self._iter_quarters(start_date, end_date):
                 cache_path = raw_dir / f"{year}_Q{quarter}.parquet"
                 is_completed = q_end < ref_today
