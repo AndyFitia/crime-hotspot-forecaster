@@ -1,13 +1,16 @@
 import type {
   CitySummary,
+  CrimeFamily,
   ExplainResponse,
   ForecastResponse,
   MonitoringResponse,
 } from "../types/api";
 
 const API_BASE =
-  (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, "") ??
-  "http://localhost:8000";
+  (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(
+    /\/$/,
+    "",
+  ) ?? "http://localhost:8000";
 
 async function fetchJson<T>(path: string): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`);
@@ -24,7 +27,7 @@ export async function fetchCities(): Promise<CitySummary[]> {
 
 export async function fetchForecast(
   city: string,
-  crimeFamily = "all",
+  crimeFamily: CrimeFamily = "all",
 ): Promise<ForecastResponse> {
   const params = new URLSearchParams({ city, crime_family: crimeFamily });
   return fetchJson<ForecastResponse>(`/api/v1/forecast?${params.toString()}`);
@@ -33,7 +36,7 @@ export async function fetchForecast(
 export async function fetchExplanation(
   city: string,
   areaId: string,
-  crimeFamily = "property",
+  crimeFamily: CrimeFamily = "all",
 ): Promise<ExplainResponse> {
   const params = new URLSearchParams({
     city,
@@ -43,6 +46,10 @@ export async function fetchExplanation(
   return fetchJson<ExplainResponse>(`/api/v1/explain?${params.toString()}`);
 }
 
-export async function fetchMonitoring(city: string): Promise<MonitoringResponse> {
-  return fetchJson<MonitoringResponse>(`/api/v1/monitoring/${encodeURIComponent(city)}`);
+export async function fetchMonitoring(
+  city: string,
+): Promise<MonitoringResponse> {
+  return fetchJson<MonitoringResponse>(
+    `/api/v1/monitoring/${encodeURIComponent(city)}`,
+  );
 }

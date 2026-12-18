@@ -121,7 +121,9 @@
   filter: drop-shadow(0 0 2px var(--text)) drop-shadow(0 0 3px var(--accent));
 }
 
-html, body, #root {
+html,
+body,
+#root {
   width: 100%;
   height: 100%;
   min-height: 100%;
@@ -232,18 +234,21 @@ html, body, #root {
   font-size: 10px;
   font-weight: 720;
   cursor: pointer;
-  transition: background 140ms ease,
+  transition:
+    background 140ms ease,
     border-color 140ms ease,
     color 140ms ease;
 }
 
-.app-shell--map-workspace .panel-toggle:hover, .app-shell--map-workspace .panel-toggle.is-active {
+.app-shell--map-workspace .panel-toggle:hover,
+.app-shell--map-workspace .panel-toggle.is-active {
   color: var(--accent-strong);
   border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
   background: var(--accent-soft);
 }
 
-.app-shell--map-workspace .dashboard-header-actions .icon-button, .app-shell--map-workspace .dashboard-header-actions .theme-toggle {
+.app-shell--map-workspace .dashboard-header-actions .icon-button,
+.app-shell--map-workspace .dashboard-header-actions .theme-toggle {
   min-height: 38px;
   height: 38px;
   border-radius: 10px;
@@ -306,6 +311,55 @@ html, body, #root {
   width: var(--workspace-left-width);
 }
 
+.floating-sidebar {
+  height: 85vh;
+  max-height: calc(100vh - 40px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.brand-lockup,
+.sidebar-intro {
+  flex-shrink: 0;
+}
+
+.sidebar-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex-shrink: 0;
+}
+
+.sidebar-filters .sidebar-control-section {
+  margin: 0;
+}
+
+.priority-section {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.priority-section .list-heading,
+.priority-section .search-field {
+  flex-shrink: 0;
+}
+
+.priority-section .area-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+}
+
+.sidebar-divider {
+  flex-shrink: 0;
+}
+
 .app-shell--map-workspace .floating-sidebar .brand-lockup {
   align-items: center;
   gap: 10px;
@@ -338,7 +392,8 @@ html, body, #root {
   border-radius: 9px;
   background: var(--surface-soft);
   cursor: pointer;
-  transition: color 140ms ease,
+  transition:
+    color 140ms ease,
     border-color 140ms ease,
     background 140ms ease;
 }
@@ -531,7 +586,8 @@ html, body, #root {
   color: var(--accent);
 }
 
-.app-shell--map-workspace .map-workspace-notices .ethics-banner, .app-shell--map-workspace .map-workspace-notices .error-banner {
+.app-shell--map-workspace .map-workspace-notices .ethics-banner,
+.app-shell--map-workspace .map-workspace-notices .error-banner {
   margin: 0;
   padding: 10px 13px;
   border-radius: 12px;
@@ -573,32 +629,42 @@ html, body, #root {
   background: color-mix(in srgb, var(--surface) 91%, transparent);
   backdrop-filter: blur(18px) saturate(1.2);
   border-color: color-mix(in srgb, var(--border-strong) 72%, transparent);
-  box-shadow: 0 12px 34px rgba(18, 35, 49, .13);
+  box-shadow: 0 12px 34px rgba(18, 35, 49, 0.13);
 }
 
-.app-shell--map-workspace .toolbar-brand .brand-mark, .app-shell--map-workspace .floating-sidebar .brand-mark {
+.app-shell--map-workspace .toolbar-brand .brand-mark,
+.app-shell--map-workspace .floating-sidebar .brand-mark {
   box-shadow: 0 5px 14px color-mix(in srgb, var(--accent) 20%, transparent);
 }
 
-.app-shell--map-workspace .panel-toggle, .app-shell--map-workspace .theme-toggle, .app-shell--map-workspace .dashboard-header-actions .icon-button {
+.app-shell--map-workspace .panel-toggle,
+.app-shell--map-workspace .theme-toggle,
+.app-shell--map-workspace .dashboard-header-actions .icon-button {
   min-height: 40px;
-  transition: transform .16s ease, background .16s ease, border-color .16s ease;
+  transition:
+    transform 0.16s ease,
+    background 0.16s ease,
+    border-color 0.16s ease;
 }
 
-.app-shell--map-workspace .panel-toggle:active, .app-shell--map-workspace .theme-toggle:active, .app-shell--map-workspace .dashboard-header-actions .icon-button:active {
+.app-shell--map-workspace .panel-toggle:active,
+.app-shell--map-workspace .theme-toggle:active,
+.app-shell--map-workspace .dashboard-header-actions .icon-button:active {
   transform: translateY(1px);
 }
 
-.app-shell--map-workspace .map-workspace-left-rail, .app-shell--map-workspace .map-workspace-right-rail {
+.app-shell--map-workspace .map-workspace-left-rail,
+.app-shell--map-workspace .map-workspace-right-rail {
   position: absolute;
   z-index: 760;
   top: var(--workspace-top);
   bottom: var(--workspace-bottom);
   min-height: 0;
-  filter: drop-shadow(0 14px 24px rgba(18, 35, 49, .08));
+  filter: drop-shadow(0 14px 24px rgba(18, 35, 49, 0.08));
 }
 
-.app-shell--map-workspace .sidebar.floating-sidebar, .app-shell--map-workspace .map-workspace-right-rail {
+.app-shell--map-workspace .sidebar.floating-sidebar,
+.app-shell--map-workspace .map-workspace-right-rail {
   border-color: color-mix(in srgb, var(--border-strong) 65%, transparent);
 }
 
@@ -607,19 +673,24 @@ html, body, #root {
   border-radius: 9px;
   min-height: 66px;
   padding: 9px 8px;
-  transition: background .16s ease, border-color .16s ease, transform .16s ease;
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease,
+    transform 0.16s ease;
 }
 
 .app-shell--map-workspace .floating-sidebar .area-row:hover {
   transform: translateX(2px);
 }
 
-.app-shell--map-workspace .floating-sidebar .area-row:focus-visible, .app-shell--map-workspace .panel-dismiss:focus-visible {
+.app-shell--map-workspace .floating-sidebar .area-row:focus-visible,
+.app-shell--map-workspace .panel-dismiss:focus-visible {
   outline: 3px solid color-mix(in srgb, var(--accent) 38%, transparent);
   outline-offset: 2px;
 }
 
-.app-shell--map-workspace .floating-sidebar .search-field:focus-within, .app-shell--map-workspace .floating-sidebar .select-wrap:focus-within {
+.app-shell--map-workspace .floating-sidebar .search-field:focus-within,
+.app-shell--map-workspace .floating-sidebar .select-wrap:focus-within {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
 }
@@ -630,7 +701,7 @@ html, body, #root {
   border-radius: 12px;
   background: color-mix(in srgb, var(--surface) 94%, transparent);
   border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
-  box-shadow: 0 5px 16px rgba(18, 35, 49, .045);
+  box-shadow: 0 5px 16px rgba(18, 35, 49, 0.045);
 }
 
 .app-shell--map-workspace .summary-metric {
@@ -642,12 +713,12 @@ html, body, #root {
   background: color-mix(in srgb, var(--surface) 93%, transparent);
   backdrop-filter: blur(16px) saturate(1.1);
   border: 1px solid color-mix(in srgb, var(--border-strong) 60%, transparent);
-  box-shadow: 0 10px 28px rgba(18, 35, 49, .13);
+  box-shadow: 0 10px 28px rgba(18, 35, 49, 0.13);
 }
 
 .app-shell--map-workspace button:disabled {
   cursor: not-allowed;
-  opacity: .55;
+  opacity: 0.55;
 }
 
 @media (min-width: 1500px) {
@@ -667,7 +738,9 @@ html, body, #root {
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .app-shell--map-workspace .dashboard-header-actions .panel-toggle, .app-shell--map-workspace .dashboard-header-actions .icon-button, .app-shell--map-workspace .dashboard-header-actions .theme-toggle {
+  .app-shell--map-workspace .dashboard-header-actions .panel-toggle,
+  .app-shell--map-workspace .dashboard-header-actions .icon-button,
+  .app-shell--map-workspace .dashboard-header-actions .theme-toggle {
     width: 32px;
     min-width: 32px;
     height: 33px;
@@ -682,11 +755,13 @@ html, body, #root {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  *,
+  *::before,
+  *::after {
     scroll-behavior: auto !important;
-    animation-duration: .01ms !important;
+    animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: .01ms !important;
+    transition-duration: 0.01ms !important;
   }
 }
 
@@ -694,7 +769,6 @@ html, body, #root {
   position: relative;
   display: flex;
   width: 100%;
-  height: 100%;
   padding: 18px 16px 14px;
   border: 1px solid color-mix(in srgb, var(--border) 90%, transparent);
   border-radius: 17px;
@@ -706,7 +780,11 @@ html, body, #root {
   overflow: hidden;
 }
 
-.app-shell--map-workspace .floating-sidebar .brand-lockup, .app-shell--map-workspace .floating-sidebar .sidebar-intro, .app-shell--map-workspace .floating-sidebar .sidebar-control-section, .app-shell--map-workspace .floating-sidebar .sidebar-divider, .app-shell--map-workspace .floating-sidebar .sidebar-bottom {
+.app-shell--map-workspace .floating-sidebar .brand-lockup,
+.app-shell--map-workspace .floating-sidebar .sidebar-intro,
+.app-shell--map-workspace .floating-sidebar .sidebar-control-section,
+.app-shell--map-workspace .floating-sidebar .sidebar-divider,
+.app-shell--map-workspace .floating-sidebar .sidebar-bottom {
   flex: 0 0 auto;
 }
 
@@ -718,7 +796,8 @@ html, body, #root {
   overflow: hidden;
 }
 
-.app-shell--map-workspace .floating-sidebar .list-heading, .app-shell--map-workspace .floating-sidebar .search-field {
+.app-shell--map-workspace .floating-sidebar .list-heading,
+.app-shell--map-workspace .floating-sidebar .search-field {
   flex: 0 0 auto;
 }
 
@@ -739,11 +818,13 @@ html, body, #root {
   -webkit-overflow-scrolling: touch;
 }
 
-.app-shell--map-workspace .floating-sidebar .area-list::-webkit-scrollbar, .app-shell--map-workspace .inspector-column::-webkit-scrollbar {
+.app-shell--map-workspace .floating-sidebar .area-list::-webkit-scrollbar,
+.app-shell--map-workspace .inspector-column::-webkit-scrollbar {
   width: 6px;
 }
 
-.app-shell--map-workspace .floating-sidebar .area-list::-webkit-scrollbar-thumb, .app-shell--map-workspace .inspector-column::-webkit-scrollbar-thumb {
+.app-shell--map-workspace .floating-sidebar .area-list::-webkit-scrollbar-thumb,
+.app-shell--map-workspace .inspector-column::-webkit-scrollbar-thumb {
   border-radius: 99px;
   background: var(--border-strong);
 }
@@ -910,7 +991,8 @@ html, body, #root {
     --workspace-top: 82px;
     --workspace-bottom: 104px;
   }
-  .app-shell--map-workspace .map-workspace-left-rail, .app-shell--map-workspace .map-workspace-right-rail {
+  .app-shell--map-workspace .map-workspace-left-rail,
+  .app-shell--map-workspace .map-workspace-right-rail {
     bottom: 102px;
   }
   .app-shell--map-workspace .summary-metric {
@@ -967,13 +1049,16 @@ html, body, #root {
   .app-shell--map-workspace .dashboard-header-actions .theme-toggle span {
     display: none;
   }
-  .app-shell--map-workspace .map-overlay-note, .app-shell--map-workspace .map-workspace-footnote {
+  .app-shell--map-workspace .map-overlay-note,
+  .app-shell--map-workspace .map-workspace-footnote {
     display: none;
   }
   .app-shell--map-workspace .map-workspace-metrics::-webkit-scrollbar {
     display: none;
   }
-  html, body, #root {
+  html,
+  body,
+  #root {
     width: 100%;
     height: 100%;
     min-height: 100%;
@@ -1013,7 +1098,9 @@ html, body, #root {
     gap: 5px;
     gap: 4px;
   }
-  .app-shell--map-workspace .dashboard-header-actions .panel-toggle, .app-shell--map-workspace .dashboard-header-actions .icon-button, .app-shell--map-workspace .dashboard-header-actions .theme-toggle {
+  .app-shell--map-workspace .dashboard-header-actions .panel-toggle,
+  .app-shell--map-workspace .dashboard-header-actions .icon-button,
+  .app-shell--map-workspace .dashboard-header-actions .theme-toggle {
     width: 36px;
     min-width: 36px;
     height: 36px;
@@ -1165,7 +1252,8 @@ html, body, #root {
     font-size: 7px;
     font-size: 8px;
   }
-  .app-shell--map-workspace .map-workspace-left-rail, .app-shell--map-workspace .map-workspace-right-rail {
+  .app-shell--map-workspace .map-workspace-left-rail,
+  .app-shell--map-workspace .map-workspace-right-rail {
     top: 74px;
     bottom: 88px;
     width: min(330px, calc(100vw - 20px));
@@ -1202,7 +1290,8 @@ html, body, #root {
     width: 31px;
     min-width: 31px;
   }
-  .app-shell--map-workspace .dashboard-header-actions .icon-button, .app-shell--map-workspace .dashboard-header-actions .theme-toggle {
+  .app-shell--map-workspace .dashboard-header-actions .icon-button,
+  .app-shell--map-workspace .dashboard-header-actions .theme-toggle {
     width: 33px;
     min-width: 33px;
     height: 34px;
@@ -1216,5 +1305,46 @@ html, body, #root {
   }
   .app-shell--map-workspace .map-legend--floating {
     bottom: calc(146px + env(safe-area-inset-bottom));
+  }
+}
+
+.app-shell--map-workspace .map-workspace-right-rail {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.app-shell--map-workspace .map-workspace-right-rail .inspector-column {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.app-shell--map-workspace .inspector-column > section {
+  flex: 1 0 auto;
+  min-height: 0;
+}
+
+@media (min-width: 761px) {
+  .app-shell--map-workspace .map-workspace-right-rail {
+    top: var(--workspace-top);
+    bottom: auto;
+    height: 85vh;
+    max-height: calc(100dvh - 40px);
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .app-shell--map-workspace .map-workspace-right-rail .inspector-column {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
+    overflow-y: auto;
   }
 }
