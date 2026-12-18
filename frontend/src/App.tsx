@@ -186,7 +186,11 @@ export function App() {
   const isDrifted = monitoring?.status.should_retrain ?? false;
 
   return (
-    <div className="app-shell app-shell--map-workspace">
+    <div
+      className={`app-shell app-shell--map-workspace ${
+        leftPanelOpen ? "has-left-panel" : "is-left-panel-closed"
+      } ${rightPanelOpen ? "has-right-panel" : "is-right-panel-closed"}`}
+    >
       <CityRiskMapPanel
         activeCity={activeCity}
         forecast={forecast}

@@ -285,7 +285,7 @@ body,
   box-shadow: var(--shadow-soft);
   backdrop-filter: blur(12px);
   pointer-events: none;
-  top: 136px;
+  top: 186px;
   left: 50%;
   transform: translateX(-50%);
   white-space: nowrap;
@@ -1116,7 +1116,7 @@ body,
     right: 8px;
   }
   .app-shell--map-workspace .map-context-pill {
-    top: 116px;
+    top: calc(62px + env(safe-area-inset-top) + 24vh + 8px);
     left: 50%;
     max-width: calc(100vw - 24px);
     overflow: hidden;

@@ -50,6 +50,7 @@ export interface ForecastResponse {
   is_demo_fallback: boolean;
   ethical_caveat: string;
   forecasts: AreaForecast[];
+  target_scope?: string;
 }
 
 export interface FeatureContribution {
