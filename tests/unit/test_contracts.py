@@ -134,3 +134,32 @@ def test_socrata_adapter_normalizes_chicago_raw_to_common_schema() -> None:
     assert area8_prop["area_name"].iloc[0] == "Near North Side"
     area25 = canonical[canonical["area_id"] == "25"]
     assert area25["area_name"].iloc[0] == "Austin"
+
+
+def test_socrata_adapter_normalizes_san_francisco_raw_to_common_schema() -> None:
+    cfg = get_city_config("san_francisco")
+    adapter = get_adapter(cfg)
+    raw = pd.DataFrame(
+        [
+            {
+                "analysis_neighborhood": "Mission",
+                "incident_datetime": "2025-01-07T14:00:00",
+                "incident_category": "Recovered Vehicle",
+            },
+            {
+                "analysis_neighborhood": "Mission",
+                "incident_datetime": "2025-01-08T09:30:00",
+                "incident_category": "Vandalism",
+            },
+            {
+                "analysis_neighborhood": "Tenderloin",
+                "incident_datetime": "2025-01-07T22:00:00",
+                "incident_category": "Human Trafficking (A), Commercial Sex Acts",
+            },
+        ]
+    )
+    canonical = adapter.normalize(raw)
+    validate_canonical_dataframe(canonical, expected_city="san_francisco")
+    assert len(canonical) == 3
+    families = dict(zip(canonical["area_id"], canonical["crime_family"], strict=False))
+    assert families["Tenderloin"] == "violent"

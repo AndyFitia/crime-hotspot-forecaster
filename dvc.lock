@@ -17,8 +17,8 @@ stages:
       size: 670
     - path: src/crime_forecaster/data/adapters/socrata.py
       hash: md5
-      md5: f7e33d2d5a3f5347d0993d2126f6a13e
-      size: 8443
+      md5: b2aa04e09697285a29c2026858d1e17e
+      size: 8471
     - path: src/crime_forecaster/data/base.py
       hash: md5
       md5: 8cc3361f0e4ca998f92cef27f1b90940
@@ -93,3 +93,61 @@ stages:
       hash: md5
       md5: 52309d8d5075ee4d0f85e204c2b549b6
       size: 576366
+  ingest_san_francisco:
+    cmd: uv run crime-ingest --city san_francisco --start 2021-01-01 --end 
+      2026-09-20
+    deps:
+    - path: configs/cities/san_francisco.yaml
+      hash: md5
+      md5: 3a2448b8bc2f7c41912248bb457227f6
+      size: 707
+    - path: configs/maps/san_francisco_categories.csv
+      hash: md5
+      md5: 5d96d8e9d48e3bbc65844aacd99b152e
+      size: 1421
+    - path: src/crime_forecaster/data/adapters/socrata.py
+      hash: md5
+      md5: b2aa04e09697285a29c2026858d1e17e
+      size: 8471
+    - path: src/crime_forecaster/data/base.py
+      hash: md5
+      md5: 8cc3361f0e4ca998f92cef27f1b90940
+      size: 6343
+    params:
+      params.yaml:
+        ingest.end_date: '2026-09-20'
+        ingest.start_date: '2021-01-01'
+    outs:
+    - path: data/processed/san_francisco.parquet
+      hash: md5
+      md5: da7b50ddc26db09761078f09713668f8
+      size: 87497
+  ingest_san_francisco_weather:
+    cmd: uv run crime-ingest-weather --city san_francisco --start 2021-01-01 
+      --end 2026-09-20
+    deps:
+    - path: configs/cities/san_francisco.yaml
+      hash: md5
+      md5: 3a2448b8bc2f7c41912248bb457227f6
+      size: 707
+    - path: src/crime_forecaster/data/http.py
+      hash: md5
+      md5: 0a618dffcd49a10668769cbdaec74647
+      size: 2692
+    - path: src/crime_forecaster/data/validation.py
+      hash: md5
+      md5: cff0cd6cfdcb54265754bd0b13732881
+      size: 4779
+    - path: src/crime_forecaster/data/weather.py
+      hash: md5
+      md5: 7b28e8b6c5311da25d2439a058d546bd
+      size: 3923
+    params:
+      params.yaml:
+        ingest.end_date: '2026-09-20'
+        ingest.start_date: '2021-01-01'
+    outs:
+    - path: data/processed/san_francisco_weather.parquet
+      hash: md5
+      md5: 66b286d7aa5b9fd84d7dd40d746ba95f
+      size: 7151
