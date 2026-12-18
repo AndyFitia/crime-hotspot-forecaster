@@ -13,7 +13,11 @@ from crime_forecaster.core.exceptions import DataLeakageError
 from crime_forecaster.features.builder import build_features
 from crime_forecaster.modeling.metrics import evaluate_predictions
 from crime_forecaster.modeling.split import temporal_train_val_test_split
-from crime_forecaster.modeling.train import compute_data_hash, train_city_model
+from crime_forecaster.modeling.train import (
+    build_model_pipeline,
+    compute_data_hash,
+    train_city_model,
+)
 
 
 def test_lag_features_are_strictly_causal(chicago_sample_df: pd.DataFrame) -> None:
@@ -91,3 +95,33 @@ def test_evaluate_predictions_handles_zero_and_positive_counts() -> None:
     scores = evaluate_predictions(df, df["incident_count"].to_numpy(dtype=float), top_k=2)
     assert scores["mae"] == pytest.approx(0.0)
     assert scores["top2_hit_rate"] == pytest.approx(1.0)
+
+
+def test_weather_features_merge_by_city_and_period(
+    chicago_sample_df: pd.DataFrame,
+    tmp_path: Path,
+) -> None:
+    periods = sorted(chicago_sample_df["period_start"].unique())[:2]
+    weather = pd.DataFrame(
+        {
+            "city": ["chicago", "chicago"],
+            "period_start": periods,
+            "time_step": ["week", "week"],
+            "temp_mean_c": [12.5, 13.0],
+            "precip_sum_mm": [4.2, 0.0],
+        }
+    )
+    weather_path = tmp_path / "chicago_weather.parquet"
+    weather.to_parquet(weather_path, index=False)
+
+    featured = build_features(chicago_sample_df, weather_path=weather_path, dropna_lags=False)
+    assert {"temp_mean_c", "precip_sum_mm"}.issubset(featured.columns)
+    first = featured[featured["period_start"] == pd.Timestamp(periods[0]).date()].iloc[0]
+    assert first["temp_mean_c"] == pytest.approx(12.5)
+    assert first["precip_sum_mm"] == pytest.approx(4.2)
+
+
+def test_xgboost_poisson_pipeline() -> None:
+    pytest.importorskip("xgboost")
+    pipeline = build_model_pipeline("xgboost_poisson")
+    assert pipeline.steps[-1][0] == "model"

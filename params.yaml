@@ -3,4 +3,4 @@ ingest:
   end_date: "2026-09-20"
 
 train:
-  model_name: "hist_gradient_boosting_poisson"
+  model_name: "all"
