@@ -5,7 +5,7 @@ import type {
   MonitoringResponse,
 } from "../../types/api";
 import { XaiTrustPanel } from "../XaiTrustPanel";
-import { ModelMonitoringCard } from "./ModelMonitoringCard";
+import { ModelHealthTrigger } from "./ModelHealthTrigger";
 import { SelectedAreaCard } from "./SelectedAreaCard";
 
 interface AreaInspectorProps {
@@ -17,6 +17,7 @@ interface AreaInspectorProps {
   monitoring: MonitoringResponse | null;
   modelName: string | null;
   isDemoFallback: boolean;
+  onOpenModelHealth: () => void;
 }
 
 export function AreaInspector({
@@ -28,6 +29,7 @@ export function AreaInspector({
   monitoring,
   modelName,
   isDemoFallback,
+  onOpenModelHealth,
 }: AreaInspectorProps) {
   return (
     <div className="inspector-column" aria-label="Selected area details">
@@ -41,10 +43,11 @@ export function AreaInspector({
         error={explainError}
       />
       {monitoring && (
-        <ModelMonitoringCard
+        <ModelHealthTrigger
           monitoring={monitoring}
           modelName={modelName}
           isDemoFallback={isDemoFallback}
+          onClick={onOpenModelHealth}
         />
       )}
     </div>

@@ -39,6 +39,7 @@ const iconPaths: Record<string, ReactNode> = {
     </>
   ),
   activity: <path d="M3 12h4l3-8 4 16 3-8h4" />,
+  "arrow-up-right": <path d="M7 17 17 7M8 7h9v9" />,
   map: (
     <>
       <path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3Z" />

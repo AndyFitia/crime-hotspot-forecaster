@@ -12,6 +12,7 @@ import { CityRiskMapPanel } from "./components/dashboard/CityRiskMapPanel";
 import { DashboardHeader } from "./components/dashboard/DashboardHeader";
 import { ForecastMetricStrip } from "./components/dashboard/ForecastMetricStrip";
 import { ForecastSidebar } from "./components/dashboard/ForecastSidebar";
+import { ModelHealthDrawer } from "./components/dashboard/ModelHealthDrawer";
 import { getHighestForecast } from "./components/dashboard/dashboardUtils";
 import type { Theme } from "./types/dashboard";
 import type {
@@ -47,6 +48,7 @@ export function App() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [leftPanelOpen, setLeftPanelOpen] = useState(isWideScreen);
   const [rightPanelOpen, setRightPanelOpen] = useState(isWideScreen);
+  const [modelHealthOpen, setModelHealthOpen] = useState(false);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -95,6 +97,7 @@ export function App() {
     setError(null);
     setForecast(null);
     setMonitoring(null);
+    setModelHealthOpen(false);
     setExplanation(null);
     setSelectedAreaId(null);
 
@@ -307,8 +310,19 @@ export function App() {
             monitoring={monitoring}
             modelName={forecast?.model_name ?? null}
             isDemoFallback={forecast?.is_demo_fallback ?? false}
+            onOpenModelHealth={() => setModelHealthOpen(true)}
           />
         </aside>
+      )}
+
+      {modelHealthOpen && monitoring && (
+        <ModelHealthDrawer
+          monitoring={monitoring}
+          modelName={forecast?.model_name ?? null}
+          isDemoFallback={forecast?.is_demo_fallback ?? false}
+          cityName={activeCity?.display_name ?? selectedCityKey}
+          onClose={() => setModelHealthOpen(false)}
+        />
       )}
 
       <div className="map-workspace-metrics">

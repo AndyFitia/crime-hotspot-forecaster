@@ -62,9 +62,9 @@ export function ModelMonitoringCard({
           {modelName && <code title={modelName}>{modelName}</code>}
         </div>
         <span
-          className={`model-mode ${isDemoFallback ? "model-mode--demo" : "model-mode--live"}`}
+          className={`model-mode ${isDemoFallback ? "model-mode--demo" : ""}`}
         >
-          {isDemoFallback ? "Demo fallback" : "Real model"}
+          {isDemoFallback ? "Demo fallback" : ""}
         </span>
       </div>
 
