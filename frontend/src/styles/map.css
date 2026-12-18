@@ -1372,3 +1372,130 @@ body,
     right: var(--workspace-gutter);
   }
 }
+
+/* =========================================================
+   Map workspace — simplified map header
+   ========================================================= */
+
+/* Keep the ethics notice compact and readable */
+.app-shell--map-workspace .map-workspace-notices {
+  max-height: 30vh;
+}
+
+.app-shell--map-workspace .map-workspace-notices .ethics-banner {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 10px 13px;
+}
+
+.app-shell--map-workspace .map-workspace-notices .ethics-banner__header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.app-shell--map-workspace .map-workspace-notices .ethics-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.app-shell--map-workspace .map-workspace-notices .ethics-copy p {
+  margin-top: 3px;
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.app-shell--map-workspace .map-workspace-notices .ethics-details {
+  margin-left: 40px;
+}
+
+/* Single map context toolbar */
+.app-shell--map-workspace .map-context-pill {
+  top: clamp(178px, 20vh, 196px);
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 36px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 9px;
+}
+
+.app-shell--map-workspace .map-context-pill > svg {
+  flex: 0 0 auto;
+  color: var(--accent);
+}
+
+.app-shell--map-workspace .map-context-pill strong {
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.app-shell--map-workspace .map-context-pill > span:last-child {
+  overflow: hidden;
+  max-width: 220px;
+  text-overflow: ellipsis;
+}
+
+/* Keep the legend aligned with the map toolbar */
+.app-shell--map-workspace .map-legend--floating {
+  top: clamp(178px, 20vh, 196px);
+  gap: 8px 11px;
+  padding: 8px 11px;
+  border-radius: 10px;
+}
+
+/* Mobile layout */
+@media (max-width: 760px) {
+  .app-shell--map-workspace .map-workspace-notices {
+    max-height: 28vh;
+  }
+
+  .app-shell--map-workspace .map-context-pill {
+    top: calc(145px + env(safe-area-inset-top));
+    left: 50%;
+    min-height: 31px;
+    max-width: calc(100vw - 24px);
+    padding: 6px 9px;
+    gap: 6px;
+    font-size: 8px;
+  }
+
+  .app-shell--map-workspace .map-context-pill strong {
+    font-size: 9px;
+  }
+
+  .app-shell--map-workspace .map-context-pill > span:last-child {
+    max-width: 125px;
+  }
+
+  .app-shell--map-workspace .map-workspace-notices .ethics-banner {
+    display: flex;
+    padding: 9px 10px;
+  }
+
+  .app-shell--map-workspace .map-workspace-notices .ethics-banner__header {
+    display: flex;
+    gap: 8px;
+  }
+
+  .app-shell--map-workspace .map-workspace-notices .ethics-copy strong {
+    font-size: 10px;
+  }
+
+  .app-shell--map-workspace .map-workspace-notices .ethics-copy p {
+    font-size: 8px;
+  }
+
+  .app-shell--map-workspace .map-workspace-notices .ethics-details {
+    margin-left: 36px;
+  }
+
+  .app-shell--map-workspace .map-workspace-notices .demo-label {
+    padding: 4px 6px;
+    font-size: 7px;
+  }
+}

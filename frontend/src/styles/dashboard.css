@@ -645,6 +645,83 @@
   line-height: 1.45;
 }
 
+/* Compact ethics banner */
+
+.ethics-banner {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 13px;
+  border-radius: 12px;
+}
+
+.ethics-banner__header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ethics-banner__header .ethics-icon {
+  flex: 0 0 30px;
+}
+
+.ethics-banner .ethics-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.ethics-banner .ethics-copy strong {
+  display: block;
+  color: var(--text);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.ethics-banner .ethics-copy p {
+  margin: 3px 0 0;
+  color: var(--text-secondary);
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.ethics-banner .demo-label {
+  flex: 0 0 auto;
+  padding: 5px 7px;
+  border-radius: 6px;
+  white-space: nowrap;
+  font-size: 8px;
+  font-weight: 800;
+}
+
+.ethics-details {
+  margin-left: 40px;
+  color: var(--text-secondary);
+  font-size: 9px;
+}
+
+.ethics-details summary {
+  width: fit-content;
+  color: var(--accent-strong);
+  font-size: 9px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color 140ms ease;
+}
+
+.ethics-details summary:hover {
+  color: var(--accent);
+}
+
+.ethics-details p {
+  margin: 7px 0 2px;
+  color: var(--text-secondary);
+  font-size: 9px;
+  line-height: 1.55;
+}
+
 .demo-label {
   flex: 0 0 auto;
   padding: 5px 7px;
