@@ -1,67 +1,101 @@
-import type { AreaForecast } from "../types/api";
-import type { ChicagoCommunityAreaProperties } from "../types/geojson";
+import type { Feature } from "geojson";
+import type {
+  CityBoundariesGeoJSON,
+  CityBoundaryProperties,
+} from "../hooks/useCityBoundaries";
 
-/**
- * Normalize community names for consistent comparisons.
- * Example: "O'Hare" and "OHARE" both become "ohare".
- */
-export function normalizeAreaName(name: string): string {
-  return name
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
+export interface ForecastArea {
+  area_id: string | number;
+  area_name: string;
+}
+
+interface BoundaryConfig {
+  nameField: string;
+  idField?: string;
+  allowNameFallback?: boolean;
+}
+
+const BOUNDARY_CONFIG: Record<string, BoundaryConfig> = {
+  chicago: {
+    nameField: "community",
+    idField: "area_numbe",
+  },
+  san_francisco: {
+    nameField: "nhood",
+  },
+  toronto: {
+    nameField: "AREA_NAME",
+    idField: "AREA_ID",
+  },
+  uk_met: {
+    nameField: "area_name",
+    idField: "area_id",
+    allowNameFallback: false,
+  },
+  madagascar: {
+    nameField: "adm1_name",
+    idField: "adm1_pcode",
+  },
+};
+
+function normalizeName(value: string): string {
+  return value
     .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]/g, "");
 }
 
-/**
- * Normalize area IDs so "8", "8.0" and 8 become "8".
- */
-export function normalizeAreaId(areaId: string | number): string {
-  const value = String(areaId).trim();
-
-  if (!value) return "";
-
-  if (/^\d+(?:\.0+)?$/.test(value)) {
-    return String(Number(value));
-  }
-
-  return value;
+function normalizeId(value: string | number): string {
+  return String(value).trim().replace(/\.0$/, "");
 }
 
-/**
- * Build a lookup table for retrieving forecasts efficiently.
- * Demo data is matched by name; real data is matched by official ID.
- */
-export function createChicagoForecastLookup(
-  forecasts: readonly AreaForecast[],
-  isDemoFallback: boolean,
-): Map<string, AreaForecast> {
-  const lookup = new Map<string, AreaForecast>();
+export function matchForecastAreaToBoundary(
+  city: string,
+  forecastArea: ForecastArea,
+  geoJson: CityBoundariesGeoJSON,
+): Feature<
+  CityBoundariesGeoJSON["features"][number]["geometry"],
+  CityBoundaryProperties
+> | null {
+  const config = BOUNDARY_CONFIG[city];
 
-  for (const forecast of forecasts) {
-    const key = isDemoFallback
-      ? normalizeAreaName(forecast.area_name)
-      : normalizeAreaId(forecast.area_id);
+  if (!config) return null;
 
-    if (key) {
-      lookup.set(key, forecast);
-    }
+  // Prefer an official ID when both datasets provide one.
+  if (config.idField) {
+    const idMatch = geoJson.features.find((feature) => {
+      const boundaryId = feature.properties?.[config.idField!];
+
+      return (
+        boundaryId !== undefined &&
+        normalizeId(String(boundaryId)) === normalizeId(forecastArea.area_id)
+      );
+    });
+
+    if (idMatch) return idMatch;
   }
 
-  return lookup;
-}
+  // Some cities require an exact official ID match.
+  // Never colour a boundary using a name match if its ID differs.
+  if (config.allowNameFallback === false) {
+    return null;
+  }
 
-/**
- * Find the forecast associated with a Chicago geographical feature.
- */
-export function findChicagoForecast(
-  properties: ChicagoCommunityAreaProperties,
-  lookup: Map<string, AreaForecast>,
-  isDemoFallback: boolean,
-): AreaForecast | undefined {
-  const key = isDemoFallback
-    ? normalizeAreaName(properties.community)
-    : normalizeAreaId(properties.area_numbe);
+  // Fall back to a normalized name match.
+  const forecastName = normalizeName(forecastArea.area_name);
 
-  return lookup.get(key);
+  if (!forecastName) return null;
+
+  const nameMatches = geoJson.features.filter((feature) => {
+    const boundaryName = feature.properties?.[config.nameField];
+
+    return (
+      typeof boundaryName === "string" &&
+      normalizeName(boundaryName) === forecastName
+    );
+  });
+
+  // Ambiguous matches are not safe to colour.
+  return nameMatches.length === 1 ? nameMatches[0] : null;
 }
