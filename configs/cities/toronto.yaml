@@ -6,11 +6,12 @@ source_url: https://services.arcgis.com/S9th0jAJ7bqgIRjw/arcgis/rest/services/Ma
 area_unit: Neighbourhood (158)
 area_field: HOOD_158
 date_field: OCC_DATE
-category_field: MCI_CATEGORY
+category_field: CSI_CATEGORY
 time_step: week
 reporting_lag_days: 90
 chunk_strategy: quarterly
 category_map: configs/maps/toronto_mci.csv
+area_map: configs/maps/toronto_areas.csv
 center_lat: 43.6532
 center_lon: -79.3832
 default_zoom: 11
