@@ -163,3 +163,71 @@ def test_socrata_adapter_normalizes_san_francisco_raw_to_common_schema() -> None
     assert len(canonical) == 3
     families = dict(zip(canonical["area_id"], canonical["crime_family"], strict=False))
     assert families["Tenderloin"] == "violent"
+
+
+def test_toronto_adapter_paginates_and_normalizes_to_common_schema(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify Toronto ArcGIS pagination, epoch-ms conversion, '001' area map, and NSA drop."""
+    pages = [
+        {
+            "exceededTransferLimit": True,
+            "features": [
+                {
+                    "attributes": {
+                        "HOOD_158": "001",
+                        "OCC_DATE": 1736139600000,
+                        "CSI_CATEGORY": "Auto Theft",
+                    }
+                },
+                {
+                    "attributes": {
+                        "HOOD_158": "NSA",
+                        "OCC_DATE": 1736139600000,
+                        "CSI_CATEGORY": "Assault",
+                    }
+                },
+            ],
+        },
+        {
+            "exceededTransferLimit": False,
+            "features": [
+                {
+                    "attributes": {
+                        "HOOD_158": "001",
+                        "OCC_DATE": 1736226000000,
+                        "CSI_CATEGORY": "Auto Theft",
+                    }
+                }
+            ],
+        },
+    ]
+    offsets_seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        offsets_seen.append(request.url.params.get("resultOffset", ""))
+        page_idx = len(offsets_seen) - 1
+        return httpx.Response(200, json=pages[page_idx])
+
+    transport = httpx.MockTransport(handler)
+    orig_client = httpx.Client
+    monkeypatch.setattr(
+        httpx,
+        "Client",
+        lambda **kwargs: orig_client(transport=transport, **kwargs),
+    )
+
+    cfg = get_city_config("toronto")
+    adapter = get_adapter(cfg)
+    raw = adapter.fetch_raw(date(2025, 1, 6), date(2025, 1, 12), use_cache=False)
+    canonical = adapter.normalize(raw)
+
+    validate_canonical_dataframe(canonical, expected_city="toronto")
+    assert offsets_seen == ["0", "2"]
+    assert "NSA" not in set(canonical["area_id"])
+    assert len(canonical) == 1
+    assert canonical["area_id"].iloc[0] == "001"
+    assert canonical["area_name"].iloc[0] == "West Humber-Clairville"
+    assert canonical["period_start"].iloc[0] == date(2025, 1, 6)
+    assert canonical["crime_family"].iloc[0] == "vehicle"
+    assert int(canonical["incident_count"].iloc[0]) == 2

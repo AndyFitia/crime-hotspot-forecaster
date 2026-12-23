@@ -52,6 +52,34 @@ stages:
     outs:
       - data/processed/san_francisco_weather.parquet
 
+  ingest_toronto:
+    cmd: uv run crime-ingest --city toronto --start ${ingest.start_date} --end ${ingest.end_date}
+    deps:
+      - src/crime_forecaster/data/base.py
+      - src/crime_forecaster/data/http.py
+      - src/crime_forecaster/data/adapters/toronto.py
+      - configs/cities/toronto.yaml
+      - configs/maps/toronto_mci.csv
+      - configs/maps/toronto_areas.csv
+    params:
+      - ingest.start_date
+      - ingest.end_date
+    outs:
+      - data/processed/toronto.parquet
+
+  ingest_toronto_weather:
+    cmd: uv run crime-ingest-weather --city toronto --start ${ingest.start_date} --end ${ingest.end_date}
+    deps:
+      - src/crime_forecaster/data/weather.py
+      - src/crime_forecaster/data/http.py
+      - src/crime_forecaster/data/validation.py
+      - configs/cities/toronto.yaml
+    params:
+      - ingest.start_date
+      - ingest.end_date
+    outs:
+      - data/processed/toronto_weather.parquet
+
   train_chicago:
     cmd: uv run crime-train --city chicago --model ${train.model_name}
     deps:
