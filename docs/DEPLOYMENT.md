@@ -123,7 +123,13 @@ az role assignment create \
 az containerapp env create \
   --name "$CAE_NAME" \
   --resource-group "$RG_NAME" \
-  --location "$LOCATION"
+  --location "$LOCATION" \
+  --environment-mode WorkloadProfiles
+
+# Newer containerapp CLI preview releases may default to Express mode, which
+# does not support custom domains (ExpressCustomDomainsNotSupported).
+# WorkloadProfiles keeps the same Consumption scale-to-zero profile while
+# enabling custom domains and free managed TLS.
 
 # Provide DagsHub credentials via shell prompts (never hardcode in files)
 DVC_USER="<dagshub-username>"
@@ -201,7 +207,7 @@ echo "Frontend live at: https://${SWA_HOST}"
 
 ### 3.5 Passwordless GitHub Actions OIDC CI/CD
 
-`.github/workflows/cd-deploy.yml` runs a Docker smoke test on every PR and push to `main`, then deploys automatically to ACR, Azure Container Apps, and Azure Static Web Apps using OpenID Connect (OIDC) without storing static Azure passwords in GitHub.
+`.github/workflows/cd-deploy.yml` runs a Docker smoke test on every PR and push to `main` (using Docker Buildx GitHub Actions layer caching, `type=gha`, to keep Python dependency layers warm across runs), then deploys automatically to ACR, Azure Container Apps, and Azure Static Web Apps using OpenID Connect (OIDC) without storing static Azure passwords in GitHub.
 
 Create the Entra ID App Registration, Service Principal, least-privilege RBAC assignments, and Federated Credential:
 
@@ -237,6 +243,8 @@ az ad app federated-credential create \
   }'
 ```
 
+> Newer GitHub repositories include immutable numeric IDs in the OIDC `subject` claim (for example `repo:<github-owner>@<owner-id>/<repo>@<repo-id>:ref:refs/heads/main`). If `azure/login@v2` rejects the claim with `AADSTS700213`, copy the exact `subject claim` printed in the workflow log and update it with `az ad app federated-credential update --id "$APP_ID" --federated-credential-id "github-main-deploy" --parameters ...`.
+
 Configure these values under **GitHub -> Settings -> Secrets and variables -> Actions**:
 
 **Repository secrets:**
@@ -257,6 +265,7 @@ Configure these values under **GitHub -> Settings -> Secrets and variables -> Ac
 | `AZURE_ACR_NAME` | `<acr-name>` |
 | `AZURE_ACA_NAME` | `ca-crime-hotspot-api` |
 | `VITE_API_BASE_URL` | `https://<api-domain>` (or default `https://${ACA_FQDN}`) |
+| `APP_PUBLIC_URL` | `https://<app-domain>` (clickable URL for the `production` GitHub Deployment environment on `deploy-azure-frontend`) |
 
 ### 3.6 Custom Domains, Managed TLS & Operational Controls
 
