@@ -132,14 +132,18 @@ def build_features(
     panel = _complete_panel_grid(canonical_df)
     grp = panel.groupby(["area_id", "crime_family"], sort=False)["incident_count"]
 
+    # `lag_52` means "same period last year": 52 weekly periods, but 12 monthly ones
+    is_weekly = panel["time_step"].iloc[0] == TimeStep.WEEK.value
+    seasonal_shift = 52 if is_weekly else 12
+
     # Strictly causal lags: shift(k) uses ONLY observations k periods in the past
     for lag in lags:
-        panel[f"lag_{lag}"] = grp.shift(lag)
+        panel[f"lag_{lag}"] = grp.shift(seasonal_shift if lag == 52 else lag)
 
     # Ensure standard columns exist even when monthly config uses smaller seasonal lags
     for col in ("lag_1", "lag_2", "lag_4", "lag_52"):
         if col not in panel.columns:
-            fallback_lag = 12 if col == "lag_52" else int(col.split("_")[1])
+            fallback_lag = seasonal_shift if col == "lag_52" else int(col.split("_")[1])
             panel[col] = grp.shift(fallback_lag)
 
     shifted = grp.shift(1)
@@ -174,7 +178,6 @@ def build_features(
     except NotImplementedError:
         holiday_dates = set()
 
-    is_weekly = panel["time_step"].iloc[0] == TimeStep.WEEK.value
     span_days = 7 if is_weekly else 30
 
     def _period_has_holiday(ts: pd.Timestamp) -> float:

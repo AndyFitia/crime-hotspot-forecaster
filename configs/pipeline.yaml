@@ -21,6 +21,10 @@ modeling:
     - random_forest
     - hist_gradient_boosting_poisson
     - xgboost_poisson
+  # Short monthly series (uk_met, madagascar): simpler, strongly regularized models only
+  monthly_candidates:
+    - poisson_log_ridge
+    - hist_gradient_boosting_regularized
 
 xai_audit:
   # Directly implements Ralinirina et al. (ICAI 2026) Trust Certification Framework
