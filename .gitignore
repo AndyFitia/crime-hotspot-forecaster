@@ -34,6 +34,7 @@ artifacts/models/**/*.pt
 artifacts/models/**/*.onnx
 artifacts/reports/*
 !artifacts/reports/.gitkeep
+!artifacts/reports/portability_*
 mlruns/
 mlartifacts/
 mlflow.db

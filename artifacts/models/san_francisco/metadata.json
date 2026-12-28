@@ -1,0 +1,81 @@
+{
+  "city": "san_francisco",
+  "model_name": "hist_gradient_boosting_poisson",
+  "trained_at": "2026-12-28T19:29:43.908709+00:00",
+  "train_end": "2024-12-31",
+  "val_end": "2025-12-31",
+  "feature_columns": [
+    "lag_1",
+    "lag_2",
+    "lag_4",
+    "lag_52",
+    "rolling_mean_4",
+    "rolling_mean_12",
+    "rolling_std_4",
+    "period_sin",
+    "period_cos",
+    "month",
+    "has_public_holiday",
+    "temp_mean_c",
+    "precip_sum_mm",
+    "area_id",
+    "crime_family"
+  ],
+  "val_metrics": {
+    "mae": 2.4501031535630284,
+    "area_period_mae": 7.325352854580771,
+    "poisson_deviance": 1.6375317499123747,
+    "top10_hit_rate": 0.8576923076923078
+  },
+  "test_metrics": {
+    "mae": 2.4977399268466476,
+    "area_period_mae": 7.56028341140816,
+    "poisson_deviance": 1.6810240911693282,
+    "top10_hit_rate": 0.8378378378378377
+  },
+  "baseline_val_metrics": {
+    "baseline_last_period": {
+      "mae": 3.0860225140712947,
+      "area_period_mae": 9.24155722326454,
+      "poisson_deviance": 6.847174440036785,
+      "top10_hit_rate": 0.8076923076923077
+    },
+    "baseline_rolling_4_avg": {
+      "mae": 2.545497185741088,
+      "area_period_mae": 7.463180112570356,
+      "poisson_deviance": 2.4057066378150087,
+      "top10_hit_rate": 0.8557692307692307
+    },
+    "baseline_same_period_last_year": {
+      "mae": 3.8296435272045026,
+      "area_period_mae": 12.104127579737336,
+      "poisson_deviance": 6.853683258425023,
+      "top10_hit_rate": 0.7961538461538461
+    }
+  },
+  "baseline_test_metrics": {
+    "baseline_last_period": {
+      "mae": 3.1009887936717204,
+      "area_period_mae": 9.292682926829269,
+      "poisson_deviance": 7.143583539653945,
+      "top10_hit_rate": 0.7918918918918918
+    },
+    "baseline_rolling_4_avg": {
+      "mae": 2.602801582069875,
+      "area_period_mae": 7.718358602504944,
+      "poisson_deviance": 2.4584082525897486,
+      "top10_hit_rate": 0.8324324324324324
+    },
+    "baseline_same_period_last_year": {
+      "mae": 3.6370468029004615,
+      "area_period_mae": 11.377059986816084,
+      "poisson_deviance": 7.967014593623657,
+      "top10_hit_rate": 0.7783783783783783
+    }
+  },
+  "beats_all_baselines": {
+    "val": true,
+    "test": true
+  },
+  "dvc_data_hash": "da7b50ddc26db09761078f09713668f8"
+}
