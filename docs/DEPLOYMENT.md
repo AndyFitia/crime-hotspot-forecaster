@@ -2,15 +2,25 @@
 
 ## 1. Phased Deployment Architecture
 
-The system follows a two-stage cloud rollout designed for zero downtime and clean portability:
+The runtime container and static SPA are designed to stay portable across cloud hosts with zero changes to FastAPI routes, DVC artifact loading, or React code:
 
-1. **Initial Production Baseline (Render + Vercel):**
-   - **Backend API:** Dockerized FastAPI service hosted on Render (`render.yaml`), auto-deployed via `.github/workflows/cd-deploy.yml` (`RENDER_DEPLOY_HOOK_URL`) after CI and Docker smoke tests pass on `main`.
-   - **Frontend SPA:** Static React + Vite + Leaflet bundle hosted on Vercel (`frontend/vercel.json`), communicating with the API over CORS (`VITE_API_BASE_URL`).
-   - **Real Model Delivery:** At container startup, `crime_forecaster.core.artifacts` pulls MD5-verified Parquet and `.pkl` artifacts declared in `dvc.lock` from DagsHub so live endpoints serve trained artifacts (`is_demo_fallback: false`).
+1. **Primary Cloud Platform — Microsoft Azure (Target Architecture):**
+   - **Backend API:** Dockerized FastAPI service on **Azure Container Apps** (Consumption plan, scale-to-zero `0..1` replicas, managed HTTPS ingress on port `8000`) pulling images from **Azure Container Registry (ACR)** via a User-Assigned Managed Identity (`AcrPull`).
+   - **Frontend SPA:** Static React + Vite + Leaflet build (`frontend/dist/`) hosted on **Azure Static Web Apps** (global edge CDN, Free tier, SPA routing and `Referrer-Policy` via `frontend/public/staticwebapp.config.json`).
+   - **CI/CD:** Automated via `.github/workflows/cd-deploy.yml` using passwordless **GitHub Actions OIDC** (`azure/login@v2`) scoped strictly to the project resource group.
 
-2. **Planned Cloud Migration (Microsoft Azure Container Apps + ACR):**
-   - Once multi-city validation and automated monitoring mature, API hosting migrates from Render to **Microsoft Azure Container Apps** backed by **Azure Container Registry (ACR)** while keeping the Vercel frontend and the exact same Docker image, health probes, CORS configuration, and DVC runtime contract unchanged.
+2. **Initial Baseline & Optional Fallback — Render + Vercel:**
+   - Phase 1 launched on **Render** (`render.yaml`) + **Vercel** (`frontend/vercel.json`).
+   - Both configurations remain intact so teams can stand up an alternative deployment or keep a hot standby alongside Azure whenever desired.
+
+| Component | Primary (Microsoft Azure) | Initial Baseline / Optional Fallback |
+| :--- | :--- | :--- |
+| Container Registry | **Azure Container Registry (ACR)** (`Basic`, `--admin-enabled false`) | Built per deploy by Render |
+| Backend Runtime | **Azure Container Apps** (`0.5 vCPU / 1.0 GiB`, `min-replicas 0`) | Render Docker Web Service (`render.yaml`) |
+| Frontend Hosting | **Azure Static Web Apps** (Free tier, global CDN) | Vercel static SPA (`frontend/vercel.json`) |
+| SPA Config & Headers | `frontend/public/staticwebapp.config.json` | `frontend/vercel.json` |
+| Artifact Sync | Startup sync from `dvc.lock` + ACA Secrets | Startup sync from `dvc.lock` + Render env vars |
+| Auth for CD | Passwordless Entra ID OIDC Federated Credential | `RENDER_DEPLOY_HOOK_URL` webhook secret |
 
 ---
 
@@ -19,7 +29,7 @@ The system follows a two-stage cloud rollout designed for zero downtime and clea
 Processed datasets (`data/processed/*.parquet`) and trained models (`artifacts/models/<city>/model.pkl`) are versioned in DagsHub via DVC rather than committed to Git or baked into static Docker layers.
 
 When `AUTO_FETCH_ARTIFACTS=true`, the FastAPI `lifespan` hook runs `sync_dvc_artifacts()`:
-1. Reads `.dvc/config` (`url = https://dagshub.com/.../crime-hotspot-forecaster.dvc`) unless overridden by `DVC_REMOTE_URL`.
+1. Reads `.dvc/config` (`url = https://dagshub.com/<dagshub-username>/crime-hotspot-forecaster.dvc`) unless overridden by `DVC_REMOTE_URL`.
 2. Parses `dvc.lock` and selects runtime outputs (`data/processed/*.parquet` and `artifacts/models/**/*.pkl`).
 3. Compares local MD5 hashes against `dvc.lock` (skipping files already matching on disk).
 4. Downloads missing/updated artifacts from `<remote>/files/md5/<prefix>/<rest>` using HTTP Basic Auth (`DVC_USERNAME` / `DVC_PASSWORD`, or falling back to `MLFLOW_TRACKING_USERNAME` / `MLFLOW_TRACKING_PASSWORD`).
@@ -27,7 +37,7 @@ When `AUTO_FETCH_ARTIFACTS=true`, the FastAPI `lifespan` hook runs `sync_dvc_art
 
 If the DVC remote is unreachable or credentials are omitted (for example in local development or offline CI Docker smoke tests), startup logs a warning and falls back gracefully to synthetic baseline data (`is_demo_fallback: true`) instead of crashing.
 
-You can also test artifact sync manually:
+Test artifact sync manually:
 
 ```bash
 AUTO_FETCH_ARTIFACTS=true uv run python -m crime_forecaster.core.artifacts
@@ -35,55 +45,282 @@ AUTO_FETCH_ARTIFACTS=true uv run python -m crime_forecaster.core.artifacts
 
 ---
 
-## 3. Render Backend Configuration
+## 3. Primary Cloud Deployment: Microsoft Azure (ACR + ACA + SWA)
 
-Render is configured via `render.yaml` (`autoDeploy: false` so deploys only run after `.github/workflows/cd-deploy.yml` finishes CI and container smoke tests).
+### 3.1 Resource Hierarchy & Region Selection
 
-### Required Dashboard Settings (Environment Tab)
-In `render.yaml`, secret and origin-specific variables use `sync: false` so Blueprint updates never overwrite dashboard values:
+```text
+Subscription
+ └─ Resource Group (<rg-name>, e.g. francecentral)
+     ├─ Azure Container Registry (<acr-name>, Basic SKU)
+     ├─ User-Assigned Managed Identity (<identity-name>, AcrPull on ACR)
+     ├─ Container Apps Environment (<cae-name>, Consumption + Log Analytics)
+     │   └─ Container App (<aca-name>, port 8000, min=0, max=1)
+     └─ Azure Static Web App (<swa-name>, Free tier, control plane e.g. westus2 / westeurope)
+```
+
+Azure Static Web Apps exposes its management control plane in a subset of regions (`westus2`, `centralus`, `eastus2`, `westeurope`, `eastasia`), while serving static bundles from Microsoft's global edge CDN. End users fetch static assets from the nearest edge node and call the Container App API directly over HTTPS.
+
+Check active subscription and allowed regions before provisioning:
+
+```bash
+az login
+az account show --output table
+az policy assignment list --query "[].{name:displayName, params:parameters.listOfAllowedLocations.value}" -o json
+```
+
+### 3.2 Register Providers, Resource Group, and ACR
+
+```bash
+RG_NAME="<rg-name>"                 # e.g. rg-crime-hotspot-forecaster
+LOCATION="francecentral"
+ACR_NAME="<acr-name>"               # globally unique, lowercase alphanumeric only
+
+az provider register --namespace Microsoft.ContainerRegistry
+az provider register --namespace Microsoft.App
+az provider register --namespace Microsoft.OperationalInsights
+az provider register --namespace Microsoft.Web
+
+az group create --name "$RG_NAME" --location "$LOCATION"
+
+# Disable static admin passwords; use Managed Identity + RBAC AcrPull instead
+az acr create \
+  --resource-group "$RG_NAME" \
+  --name "$ACR_NAME" \
+  --sku Basic \
+  --admin-enabled false \
+  --location "$LOCATION"
+
+# Authenticate Docker with a short-lived ACR token, build, and push initial image
+az acr login --name "$ACR_NAME"
+docker build -t "${ACR_NAME}.azurecr.io/crime-hotspot-api:v1" .
+docker push "${ACR_NAME}.azurecr.io/crime-hotspot-api:v1"
+az acr repository show-tags --name "$ACR_NAME" --repository crime-hotspot-api --output table
+```
+
+> On Linux, ensure your user belongs to the `docker` group (`sudo usermod -aG docker "$USER" && newgrp docker`) before running `az acr login`.
+
+### 3.3 Managed Identity, Container Apps Environment, and Container App
+
+```bash
+az extension add --name containerapp --upgrade
+
+IDENTITY_NAME="id-crime-hotspot-api"
+CAE_NAME="cae-crime-hotspot-forecaster"
+ACA_NAME="ca-crime-hotspot-api"
+
+az identity create --name "$IDENTITY_NAME" --resource-group "$RG_NAME" --location "$LOCATION"
+IDENTITY_ID="$(az identity show -g "$RG_NAME" -n "$IDENTITY_NAME" --query id -o tsv)"
+IDENTITY_PRINCIPAL_ID="$(az identity show -g "$RG_NAME" -n "$IDENTITY_NAME" --query principalId -o tsv)"
+ACR_ID="$(az acr show -g "$RG_NAME" -n "$ACR_NAME" --query id -o tsv)"
+
+az role assignment create \
+  --assignee-object-id "$IDENTITY_PRINCIPAL_ID" \
+  --assignee-principal-type ServicePrincipal \
+  --role AcrPull \
+  --scope "$ACR_ID"
+
+az containerapp env create \
+  --name "$CAE_NAME" \
+  --resource-group "$RG_NAME" \
+  --location "$LOCATION"
+
+# Provide DagsHub credentials via shell prompts (never hardcode in files)
+DVC_USER="<dagshub-username>"
+read -s -p "DagsHub token: " DVC_PASS && echo ""
+
+az containerapp create \
+  --name "$ACA_NAME" \
+  --resource-group "$RG_NAME" \
+  --environment "$CAE_NAME" \
+  --image "${ACR_NAME}.azurecr.io/crime-hotspot-api:v1" \
+  --user-assigned "$IDENTITY_ID" \
+  --registry-server "${ACR_NAME}.azurecr.io" \
+  --registry-identity "$IDENTITY_ID" \
+  --ingress external \
+  --target-port 8000 \
+  --cpu 0.5 \
+  --memory 1.0Gi \
+  --min-replicas 0 \
+  --max-replicas 1 \
+  --secrets "dvc-username=$DVC_USER" "dvc-password=$DVC_PASS" \
+  --env-vars \
+    APP_ENV=production \
+    LOG_LEVEL=INFO \
+    AUTO_FETCH_ARTIFACTS=true \
+    MLFLOW_TRACKING_URI=https://dagshub.com/<dagshub-username>/crime-hotspot-forecaster.mlflow \
+    DVC_USERNAME=secretref:dvc-username \
+    DVC_PASSWORD=secretref:dvc-password \
+    "CORS_ORIGINS=http://localhost:5173,https://<app-domain>" \
+    'CORS_ORIGIN_REGEX=^https://.*\.(azurestaticapps\.net|vercel\.app)$'
+
+unset DVC_PASS
+```
+
+Verify the live Azure API:
+
+```bash
+ACA_FQDN="$(az containerapp show -g "$RG_NAME" -n "$ACA_NAME" --query properties.configuration.ingress.fqdn -o tsv)"
+curl -fsS "https://${ACA_FQDN}/health" && echo ""
+curl -fsS "https://${ACA_FQDN}/ready" && echo ""
+curl -fsS "https://${ACA_FQDN}/api/v1/forecast?city=chicago" | python3 -m json.tool | head -n 20
+```
+
+Confirm `"is_demo_fallback": false` and the winning trained model name (e.g. `"hist_gradient_boosting_poisson"`).
+
+### 3.4 Azure Static Web Apps (Frontend SPA)
+
+`frontend/public/staticwebapp.config.json` is automatically copied into `frontend/dist/` during `npm run build` and configures:
+- **`navigationFallback`:** Rewrites SPA client routes to `/index.html` while excluding `/assets/*`, `/data/*`, and `/favicon.svg`.
+- **`globalHeaders.Referrer-Policy`:** Sends `strict-origin-when-cross-origin` so third-party map tile providers receive the site origin in `Referer` headers.
+
+Create the Free-tier Static Web App standalone (avoiding auto-generated commits against protected `main`) and deploy:
+
+```bash
+SWA_NAME="swa-crime-hotspot-ui"
+SWA_LOCATION="westus2"              # Or another SWA control-plane region allowed by policy
+
+az staticwebapp create \
+  --name "$SWA_NAME" \
+  --resource-group "$RG_NAME" \
+  --location "$SWA_LOCATION" \
+  --sku Free
+
+SWA_HOST="$(az staticwebapp show -g "$RG_NAME" -n "$SWA_NAME" --query defaultHostname -o tsv)"
+SWA_TOKEN="$(az staticwebapp secrets list -g "$RG_NAME" -n "$SWA_NAME" --query properties.apiKey -o tsv)"
+
+cd frontend
+VITE_API_BASE_URL="https://${ACA_FQDN}" npm run build
+npx --yes @azure/static-web-apps-cli deploy ./dist \
+  --deployment-token "$SWA_TOKEN" \
+  --env production
+cd ..
+unset SWA_TOKEN
+echo "Frontend live at: https://${SWA_HOST}"
+```
+
+### 3.5 Passwordless GitHub Actions OIDC CI/CD
+
+`.github/workflows/cd-deploy.yml` runs a Docker smoke test on every PR and push to `main`, then deploys automatically to ACR, Azure Container Apps, and Azure Static Web Apps using OpenID Connect (OIDC) without storing static Azure passwords in GitHub.
+
+Create the Entra ID App Registration, Service Principal, least-privilege RBAC assignments, and Federated Credential:
+
+```bash
+APP_ID="$(az ad app create --display-name "sp-github-crime-hotspot-cd" --query appId -o tsv)"
+az ad sp create --id "$APP_ID"
+SP_OBJECT_ID="$(az ad sp show --id "$APP_ID" --query id -o tsv)"
+SUBSCRIPTION_ID="$(az account show --query id -o tsv)"
+TENANT_ID="$(az account show --query tenantId -o tsv)"
+RG_ID="$(az group show -n "$RG_NAME" --query id -o tsv)"
+ACR_ID="$(az acr show -g "$RG_NAME" -n "$ACR_NAME" --query id -o tsv)"
+
+az role assignment create \
+  --assignee-object-id "$SP_OBJECT_ID" \
+  --assignee-principal-type ServicePrincipal \
+  --role Contributor \
+  --scope "$RG_ID"
+
+az role assignment create \
+  --assignee-object-id "$SP_OBJECT_ID" \
+  --assignee-principal-type ServicePrincipal \
+  --role AcrPush \
+  --scope "$ACR_ID"
+
+az ad app federated-credential create \
+  --id "$APP_ID" \
+  --parameters '{
+    "name": "github-main-deploy",
+    "issuer": "https://token.actions.githubusercontent.com",
+    "subject": "repo:<github-owner>/<repo>:ref:refs/heads/main",
+    "description": "Allow GitHub Actions on main to deploy to Azure",
+    "audiences": ["api://AzureADTokenExchange"]
+  }'
+```
+
+Configure these values under **GitHub -> Settings -> Secrets and variables -> Actions**:
+
+**Repository secrets:**
+
+| Name | Value |
+| :--- | :--- |
+| `AZURE_CLIENT_ID` | `$APP_ID` from `az ad app create` |
+| `AZURE_TENANT_ID` | `$TENANT_ID` from `az account show` |
+| `AZURE_SUBSCRIPTION_ID` | `$SUBSCRIPTION_ID` from `az account show` |
+| `AZURE_STATIC_WEB_APPS_API_TOKEN` | Deployment key from `az staticwebapp secrets list` |
+| `RENDER_DEPLOY_HOOK_URL` | *(Optional)* Keep only if triggering the Render fallback on `main` pushes |
+
+**Repository variables:**
+
+| Name | Example Value |
+| :--- | :--- |
+| `AZURE_RESOURCE_GROUP` | `rg-crime-hotspot-forecaster` |
+| `AZURE_ACR_NAME` | `<acr-name>` |
+| `AZURE_ACA_NAME` | `ca-crime-hotspot-api` |
+| `VITE_API_BASE_URL` | `https://<api-domain>` (or default `https://${ACA_FQDN}`) |
+
+### 3.6 Custom Domains, Managed TLS & Operational Controls
+
+#### Custom Domains (`CNAME` + Free Managed TLS)
+Always point subdomains to Azure's managed hostname via `CNAME` rather than raw IP addresses:
+- **Backend API (`<api-domain>`):**
+  1. Create a `CNAME` record pointing `<api-domain>` to `$ACA_FQDN`.
+  2. Create a `TXT` record `asuid.<api-domain>` set to the Container App's `customDomainVerificationId`.
+  3. Bind the hostname and enable an Azure-managed TLS certificate in the Portal or via `az containerapp hostname add` + `az containerapp hostname bind --validation-method CNAME`.
+- **Frontend SPA (`<app-domain>`):**
+  1. Create a `CNAME` record pointing `<app-domain>` to `$SWA_HOST`.
+  2. Add `<app-domain>` under **Static Web App -> Custom domains** (issues and auto-renews a free managed certificate).
+  3. Update `CORS_ORIGINS` on the Container App and `VITE_API_BASE_URL` in GitHub Repository Variables to match `https://<app-domain>` and `https://<api-domain>`.
+
+*(OpenStreetMap volunteer tile servers may block shared default PaaS domains such as `*.azurestaticapps.net`; binding a custom domain alongside `Referrer-Policy: strict-origin-when-cross-origin` resolves tile loading cleanly.)*
+
+#### Scaling, Shutdown, Teardown & Optional GHCR Switch
+
+```bash
+# Pre-demo warm-up (avoids cold starts during live presentations)
+az containerapp update -g "$RG_NAME" -n "$ACA_NAME" --min-replicas 1 --max-replicas 1
+
+# Return to scale-to-zero after demo
+az containerapp update -g "$RG_NAME" -n "$ACA_NAME" --min-replicas 0 --max-replicas 1
+
+# Pause container manually
+az containerapp revision deactivate -g "$RG_NAME" -n "$ACA_NAME" --revision "<revision-name>"
+
+# Complete teardown (removes every Azure resource in the project cleanly)
+az group delete --name "$RG_NAME" --yes --no-wait
+```
+
+To eliminate ACR hosting costs after initial testing, images can be pushed to GitHub Container Registry (`ghcr.io/<github-owner>/<repo>:tag`) instead of ACR, and the Container App registry configuration can be switched to `ghcr.io` before deleting the ACR resource.
+
+---
+
+## 4. Initial Baseline & Optional Fallback: Render + Vercel
+
+### 4.1 Render Backend (`render.yaml`)
+
+Render uses `render.yaml` (`autoDeploy: false`) so deployments run only after `.github/workflows/cd-deploy.yml` completes CI and container smoke tests. Secret and origin-specific variables use `sync: false` so Blueprint updates never overwrite dashboard values:
 
 | Variable | Description | Example |
 | :--- | :--- | :--- |
 | `DVC_USERNAME` | DagsHub username with read access to DVC storage | `<dagshub-username>` |
 | `DVC_PASSWORD` | DagsHub personal access token | `<dagshub-token>` |
 | `CORS_ORIGINS` | Comma-separated allowed frontend origins | `http://localhost:5173,https://<app>.vercel.app` |
-| `CORS_ORIGIN_REGEX` | Optional regex for Vercel preview deployments | `^https://.*\.vercel\.app$` |
+| `CORS_ORIGIN_REGEX` | Optional regex for preview deployments | `^https://.*\.vercel\.app$` |
 
-### Verification After Deploy
+Verify after deploy:
 
 ```bash
 curl -fsS https://<your-render-service>.onrender.com/health
 curl -fsS https://<your-render-service>.onrender.com/ready
-curl -fsS "https://<your-render-service>.onrender.com/api/v1/forecast?city=chicago" | python -m json.tool | head -n 20
+curl -fsS "https://<your-render-service>.onrender.com/api/v1/forecast?city=chicago" | python3 -m json.tool | head -n 20
 ```
 
-Confirm `"is_demo_fallback": false` and `"model_name": "hist_gradient_boosting_poisson"` in the `/api/v1/forecast` payload, and verify `/health` reports `"chicago"` in `active_bundles`.
-
----
-
-## 4. Vercel Frontend Configuration
+### 4.2 Vercel Frontend (`frontend/vercel.json`)
 
 Deploy `frontend/` as a standalone static SPA on Vercel:
-
 - **Root Directory:** `frontend`
 - **Framework Preset:** `Vite`
 - **Build Command:** `npm run build`
 - **Output Directory:** `dist`
 - **Environment Variable:** `VITE_API_BASE_URL=https://<your-render-service>.onrender.com`
 
-`frontend/vercel.json` configures client-side SPA rewrites to `/index.html`. After Vercel finishes its initial deploy, copy the production domain into `CORS_ORIGINS` on Render and trigger a Render restart if needed.
-
----
-
-## 5. Planned Migration to Microsoft Azure Container Apps + ACR
-
-The runtime container is cloud-agnostic, so moving from Render to Microsoft Azure Container Apps requires no changes to FastAPI routes, DVC sync, or the Vercel frontend:
-
-| Component | Initial Rollout (Render) | Target Azure Architecture |
-| :--- | :--- | :--- |
-| Container Image Registry | Built per CD run / Render Docker | **Azure Container Registry (ACR)** (`az acr build` / GitHub Actions push) |
-| Compute Runtime | Render Docker Web Service | **Azure Container Apps** (managed Envoy HTTPS ingress, port `8000`) |
-| Probes | `healthCheckPath: /health` | Liveness `/health`, Readiness `/ready` |
-| Model & Data Artifacts | Startup sync via `dvc.lock` + DVC secrets | Startup sync via `dvc.lock` + Azure Container Apps secrets (`DVC_USERNAME`, `DVC_PASSWORD`) |
-| Frontend & CORS | Vercel SPA + `CORS_ORIGINS` | Vercel SPA pointing `VITE_API_BASE_URL` to the Azure Container App FQDN |
-| CD Pipeline | GitHub Actions -> `RENDER_DEPLOY_HOOK_URL` | GitHub Actions -> ACR push -> `az containerapp update` |
+`frontend/vercel.json` configures client-side SPA rewrites to `/index.html`. After the initial deploy, add the Vercel origin to `CORS_ORIGINS` on the backend service.
