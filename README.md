@@ -14,7 +14,7 @@ flowchart LR
     S4 --> S5["5. Serve<br/>FastAPI OpenAPI v1"]
     S5 --> S6["6. CI/CD<br/>GitHub Actions"]
     S6 --> S7["7. Build<br/>Docker"]
-    S7 --> S8["8. Deploy<br/>Render API + React Map"]
+    S7 --> S8["8. Deploy<br/>Azure Container Apps + Static Web Apps"]
     S8 --> S9["9. Monitor<br/>Evidently AI"]
     S9 -- "MAE drop or drift -> retrain" --> S1
 ```
@@ -77,7 +77,7 @@ uv run crime-train --city chicago --model hist_gradient_boosting_poisson
 ## Documentation
 - [docs/starter/README.md](docs/starter/README.md): beginner handbook (system trace, Python tooling, DVC, tabular ML, XAI/monitoring, EDA)
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): system design, shared schemas, memory constraints, XAI equations
-- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): Render + Vercel production setup, DVC runtime sync, and Azure Container Apps migration plan
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): Microsoft Azure deployment guide (ACR, Container Apps, Static Web Apps, OIDC CI/CD) plus Render + Vercel fallback setup
 - [docs/TEAM_DISPATCH.md](docs/TEAM_DISPATCH.md): task breakdown, phase gates, PR pairing, defense plan
 - [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md): branching, PR checklist, DagsHub DVC/MLflow setup
 - [docs/ETHICS.md](docs/ETHICS.md): ethical boundaries, reporting-bias notes, Madagascar ACLED framing
