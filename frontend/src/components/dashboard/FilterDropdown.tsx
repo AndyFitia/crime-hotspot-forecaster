@@ -4,6 +4,8 @@ import { Icon } from "../Icon";
 interface FilterOption {
   value: string;
   label: string;
+  badge?: string;
+  muted?: boolean;
 }
 
 interface FilterDropdownProps {
@@ -77,7 +79,10 @@ export function FilterDropdown({
         </span>
 
         <span className="filter-dropdown-value">
-          {selectedOption?.label ?? "Select an option"}
+          <span>{selectedOption?.label ?? "Select an option"}</span>
+          {selectedOption?.badge && (
+            <span className="filter-dropdown-badge">{selectedOption.badge}</span>
+          )}
         </span>
 
         <span className={`filter-dropdown-chevron ${isOpen ? "is-open" : ""}`}>
@@ -103,7 +108,7 @@ export function FilterDropdown({
                 aria-selected={selected}
                 className={`filter-dropdown-option ${
                   selected ? "is-selected" : ""
-                }`}
+                } ${option.muted ? "is-muted" : ""}`}
                 onClick={() => {
                   onChange(option.value);
                   setIsOpen(false);
@@ -111,7 +116,16 @@ export function FilterDropdown({
               >
                 <span>{option.label}</span>
 
-                {selected && <Icon name="check" size={16} />}
+                {(option.badge || selected) && (
+                  <span className="filter-dropdown-option-meta">
+                    {option.badge && (
+                      <span className="filter-dropdown-badge">
+                        {option.badge}
+                      </span>
+                    )}
+                    {selected && <Icon name="check" size={16} />}
+                  </span>
+                )}
               </button>
             );
           })}

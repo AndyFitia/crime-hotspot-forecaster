@@ -111,10 +111,19 @@ export function ForecastSidebar({
           label="City & region"
           value={selectedCityKey}
           icon="map-pin"
-          options={cities.map((city) => ({
-            value: city.city,
-            label: city.display_name,
-          }))}
+          options={[...cities]
+            .sort((a, b) => {
+              if (a.is_demo_fallback !== b.is_demo_fallback) {
+                return Number(a.is_demo_fallback) - Number(b.is_demo_fallback);
+              }
+              return a.display_name.localeCompare(b.display_name);
+            })
+            .map((city) => ({
+              value: city.city,
+              label: city.display_name,
+              badge: city.is_demo_fallback ? "DEMO" : undefined,
+              muted: city.is_demo_fallback,
+            }))}
           onChange={onCityChange}
         />
 
