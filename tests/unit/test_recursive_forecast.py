@@ -174,15 +174,45 @@ def test_recursive_roll_forward_to_current_week_and_next_week_rollover(
     assert frame_h3.horizon_steps == 3
 
 
-def test_quarterly_lag_city_caps_horizon_at_one_step(
+def test_quarterly_lag_city_rolls_forward_across_expected_lag_to_current_week(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    service = _make_service_env(tmp_path, monkeypatch, "toronto", date(2026, 9, 14))
-    _bundle, frame_result, _forecasts = service.forecast_city(
-        "toronto", crime_family="all", as_of=date(2026, 12, 29)
+    service = _make_service_env(tmp_path, monkeypatch, "toronto", date(2026, 9, 21))
+    _bundle, frame_result, forecasts = service.forecast_city(
+        "toronto", crime_family="property", as_of=date(2026, 12, 29)
     )
-    assert frame_result.data_through_period == date(2026, 9, 14)
-    assert frame_result.target_period == date(2026, 9, 21)
+    assert frame_result.data_through_period == date(2026, 9, 21)
+    assert frame_result.target_period == date(2026, 12, 28)
+    assert frame_result.horizon_steps == 14
+
+    _b1, frame_h1, forecasts_h1 = service.forecast_city(
+        "toronto", crime_family="property", as_of=date(2026, 9, 28)
+    )
+    assert frame_h1.horizon_steps == 1
+    first_h14 = forecasts[0]
+    first_h1 = next(f for f in forecasts_h1 if f.area_id == first_h14.area_id)
+    assert (first_h14.upper_bound - first_h14.lower_bound) > (
+        first_h1.upper_bound - first_h1.lower_bound
+    )
+
+    explanation = service.explain_area(
+        "toronto", first_h14.area_id, crime_family="property", as_of=date(2026, 12, 29)
+    )
+    assert explanation["target_period"] == date(2026, 12, 28)
+    assert explanation["data_through_period"] == date(2026, 9, 21)
+    assert explanation["forecast_horizon_steps"] == 14
+
+
+def test_stale_dataset_beyond_lag_aware_cap_falls_back_to_one_step(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service = _make_service_env(tmp_path, monkeypatch, "toronto", date(2026, 9, 21))
+    # 2027-06-01 is ~36 weeks past 2026-09-21 (> 17-step lag-aware cap for 90d lag)
+    _bundle, frame_result, _forecasts = service.forecast_city(
+        "toronto", crime_family="all", as_of=date(2027, 6, 1)
+    )
+    assert frame_result.data_through_period == date(2026, 9, 21)
+    assert frame_result.target_period == date(2026, 9, 28)
     assert frame_result.horizon_steps == 1
 
 
