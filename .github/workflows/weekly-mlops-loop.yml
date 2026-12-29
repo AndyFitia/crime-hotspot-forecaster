@@ -8,25 +8,201 @@ on:
     inputs:
       city:
         description: "City key to refresh and monitor"
-        required: true
-        default: "chicago"
+        type: choice
+        default: chicago
+        options:
+          - chicago
+          - san_francisco
+          - toronto
+      dry_run:
+        description: "Skip retraining, DVC push, and PR creation"
+        type: boolean
+        default: true
+      force_retrain:
+        description: "Retrain even when drift/MAE thresholds are healthy"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
 
 jobs:
   monitor-and-retrain:
-    name: Ingest -> Evaluate Drift -> Conditional Retrain
+    name: Refresh -> Evaluate Drift -> Conditional Retrain PR
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
       - name: Install uv
         uses: astral-sh/setup-uv@v4
+        with:
+          enable-cache: true
 
-      - name: Sync dependencies
-        run: uv sync --extra dev
+      - name: Sync dependencies (core + ml + dev)
+        run: uv sync --extra ml --extra dev
 
-      - name: Run synthetic smoke check (replace with live DVC pull + ingest in Phase 2)
+      - name: Resolve execution mode
+        id: mode
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_CITY: ${{ inputs.city || 'chicago' }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_FORCE_RETRAIN: ${{ inputs.force_retrain }}
         run: |
-          CITY="${{ github.event.inputs.city || 'chicago' }}"
-          uv run crime-ingest --city "$CITY" --synthetic
+          set -euo pipefail
+          city="${INPUT_CITY}"
+          if [ "$EVENT_NAME" = "schedule" ]; then
+            dry_run="false"
+            force_retrain="false"
+          else
+            dry_run="${INPUT_DRY_RUN:-true}"
+            force_retrain="${INPUT_FORCE_RETRAIN:-false}"
+          fi
+          echo "city=${city}" | tee -a "$GITHUB_OUTPUT"
+          echo "dry_run=${dry_run}" | tee -a "$GITHUB_OUTPUT"
+          echo "force_retrain=${force_retrain}" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Configure DVC remote auth and pull runtime artifacts
+        env:
+          DVC_USERNAME: ${{ secrets.DVC_USERNAME }}
+          DVC_PASSWORD: ${{ secrets.DVC_PASSWORD }}
+          MLFLOW_TRACKING_URI: ${{ vars.MLFLOW_TRACKING_URI }}
+        run: |
+          set -euo pipefail
+          if [ -n "$DVC_USERNAME" ] && [ -n "$DVC_PASSWORD" ]; then
+            uv run dvc remote modify origin --local auth basic
+            uv run dvc remote modify origin --local user "$DVC_USERNAME"
+            uv run dvc remote modify origin --local password "$DVC_PASSWORD"
+          else
+            echo "DVC credentials not configured; continuing with anonymous read access."
+          fi
+          uv run python -m crime_forecaster.core.artifacts --strict
+
+      - name: Run incremental refresh and drift evaluation
+        id: drift
+        env:
+          CITY: ${{ steps.mode.outputs.city }}
+          SOCRATA_APP_TOKEN: ${{ secrets.SOCRATA_APP_TOKEN }}
+        run: |
+          set -euo pipefail
+          SUMMARY_PATH="artifacts/reports/weekly_${CITY}_loop_summary.json"
+          uv run crime-weekly-loop --city "$CITY" --output "$SUMMARY_PATH"
+
+          uv run python - "$SUMMARY_PATH" <<'PY'
+          import json, os, sys
+          data = json.loads(open(sys.argv[1], encoding="utf-8").read())
+          out_path = os.environ["GITHUB_OUTPUT"]
+          summary_md = os.environ["GITHUB_STEP_SUMMARY"]
+
+          should_retrain = str(bool(data.get("should_retrain", False))).lower()
+          drift_share = data.get("drifted_feature_share", 0.0)
+          updated_max = data.get("updated_max_period", "")
+          new_rows = data.get("new_rows_added", 0)
+          report_url = data.get("report_url", "")
+          reasons = data.get("retrain_reasons", [])
+
+          with open(out_path, "a", encoding="utf-8") as fh:
+              fh.write(f"should_retrain={should_retrain}\n")
+              fh.write(f"drifted_feature_share={drift_share}\n")
+              fh.write(f"updated_max_period={updated_max}\n")
+              fh.write(f"new_rows_added={new_rows}\n")
+              fh.write(f"report_url={report_url}\n")
+
+          with open(summary_md, "a", encoding="utf-8") as fh:
+              fh.write(f"### Weekly MLOps Loop — `{data.get('city')}`\n\n")
+              fh.write("| Metric | Value |\n| :--- | :--- |\n")
+              fh.write(f"| As-of date | `{data.get('as_of')}` |\n")
+              fh.write(f"| Updated max period | `{updated_max}` |\n")
+              fh.write(f"| New rows added | `{new_rows}` |\n")
+              fh.write(f"| Drifted feature share | `{drift_share}` |\n")
+              fh.write(f"| Live MAE | `{data.get('live_mae')}` |\n")
+              fh.write(f"| Should retrain | `{should_retrain}` |\n")
+              if reasons:
+                  fh.write("\n**Retrain reasons:**\n")
+                  for reason in reasons:
+                      fh.write(f"- {reason}\n")
+          PY
+
+      - name: Upload Evidently drift report and summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: weekly-drift-${{ steps.mode.outputs.city }}
+          path: artifacts/reports/weekly_${{ steps.mode.outputs.city }}_*
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Log dry-run skip notice
+        if: steps.drift.outputs.should_retrain == 'true' && steps.mode.outputs.dry_run == 'true'
+        run: |
+          echo "Retraining recommended for ${{ steps.mode.outputs.city }}, skipped because dry_run=true."
+
+      - name: Retrain, push DVC snapshot, and open promotion PR
+        if: >-
+          (steps.drift.outputs.should_retrain == 'true'
+          || steps.mode.outputs.force_retrain == 'true')
+          && steps.mode.outputs.dry_run != 'true'
+        env:
+          CITY: ${{ steps.mode.outputs.city }}
+          DVC_USERNAME: ${{ secrets.DVC_USERNAME }}
+          DVC_PASSWORD: ${{ secrets.DVC_PASSWORD }}
+          MLFLOW_TRACKING_URI_VAR: ${{ vars.MLFLOW_TRACKING_URI }}
+          DRIFT_SHARE: ${{ steps.drift.outputs.drifted_feature_share }}
+          UPDATED_MAX_PERIOD: ${{ steps.drift.outputs.updated_max_period }}
+          NEW_ROWS_ADDED: ${{ steps.drift.outputs.new_rows_added }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -n "$MLFLOW_TRACKING_URI_VAR" ]; then
+            export MLFLOW_TRACKING_URI="$MLFLOW_TRACKING_URI_VAR"
+          else
+            DERIVED_URI="$(uv run python -c "
+          from pathlib import Path
+          from crime_forecaster.core.artifacts import parse_dvc_remote_url
+          url = parse_dvc_remote_url(Path('.dvc/config')) or ''
+          print(url[:-4] + '.mlflow' if url.endswith('.dvc') else '')
+          ")"
+            if [ -n "$DERIVED_URI" ]; then
+              export MLFLOW_TRACKING_URI="$DERIVED_URI"
+            fi
+          fi
+          export MLFLOW_TRACKING_USERNAME="$DVC_USERNAME"
+          export MLFLOW_TRACKING_PASSWORD="$DVC_PASSWORD"
+
           uv run crime-train --city "$CITY" --model hist_gradient_boosting_poisson
-          uv run crime-drift --city "$CITY"
+          uv run dvc commit --force "ingest_${CITY}" "ingest_${CITY}_weather" "train_${CITY}"
+          uv run dvc push "ingest_${CITY}" "ingest_${CITY}_weather" "train_${CITY}"
+
+          if [ -z "$(git status --porcelain dvc.lock "artifacts/models/${CITY}/metadata.json")" ]; then
+            echo "No changes detected in dvc.lock or metadata.json; skipping PR."
+            exit 0
+          fi
+
+          BRANCH="chore/weekly-retrain-${CITY}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add dvc.lock "artifacts/models/${CITY}/metadata.json"
+          git commit -m "chore(mlops): weekly retrain ${CITY} (${UPDATED_MAX_PERIOD})"
+          git push --force-with-lease origin "$BRANCH"
+
+          PR_TITLE="chore(mlops): weekly retrain ${CITY} (${UPDATED_MAX_PERIOD})"
+          PR_BODY="$(cat <<EOF
+          Automated weekly MLOps loop update for \`${CITY}\`.
+
+          - **Updated max period:** \`${UPDATED_MAX_PERIOD}\`
+          - **New rows added:** \`${NEW_ROWS_ADDED}\`
+          - **Drifted feature share:** \`${DRIFT_SHARE}\`
+          - **Updated files:** \`dvc.lock\`, \`artifacts/models/${CITY}/metadata.json\`
+
+          Merging this PR triggers \`cd-deploy.yml\` to rebuild the container image and deploy the updated model to Azure Container Apps.
+          EOF
+          )"
+
+          EXISTING_PR="$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // ""')"
+          if [ -n "$EXISTING_PR" ]; then
+            gh pr edit "$EXISTING_PR" --title "$PR_TITLE" --body "$PR_BODY"
+          else
+            gh pr create --base main --head "$BRANCH" --title "$PR_TITLE" --body "$PR_BODY"
+          fi

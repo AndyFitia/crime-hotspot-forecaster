@@ -4,6 +4,15 @@ A country-agnostic spatiotemporal forecasting pipeline that predicts next week's
 
 > **Scope and Ethics:** This system forecasts area-level reported incident counts over time, never individuals. No personal data, faces, or individual risk scores are used. Every map and API response states that counts reflect reported incidents rather than total crime.
 
+## Live Deployment
+
+| Service | Platform | URL |
+| :--- | :--- | :--- |
+| Interactive Map Dashboard | Azure Static Web Apps (Global CDN) | https://crime.uncandy.studio |
+| REST API & OpenAPI Docs | Azure Container Apps (`francecentral`) | https://crime-api.uncandy.studio/docs |
+| API Health & Telemetry | Azure Container Apps | https://crime-api.uncandy.studio/health |
+| Data & Experiment Registry | DagsHub (DVC + MLflow) | https://dagshub.com/andyfitia/crime-hotspot-forecaster |
+
 ## MLOps Pipeline
 
 ```mermaid
@@ -23,13 +32,13 @@ flowchart LR
 
 Adding a city or country requires a YAML config in `configs/cities/` and a category mapping CSV in `configs/maps/` (plus an adapter if the upstream API format is new). Feature engineering, modeling, XAI auditing, API serving, and monitoring are shared across all locations.
 
-| Location | Config | Time Step | Target Scope | Role |
-| :--- | :--- | :--- | :--- | :--- |
-| Chicago (USA) | `configs/cities/chicago.yaml` | Weekly | Reported crime | Primary dataset (baseline MAE: `7.89`) |
-| San Francisco (USA) | `configs/cities/san_francisco.yaml` | Weekly | Reported crime | Direct transfer vs. local retraining test |
-| London Met (UK) | `configs/cities/uk_met.yaml` | Monthly | Reported crime | Second country (`data.police.uk`) |
-| Toronto (Canada) | `configs/cities/toronto.yaml` | Weekly | Reported crime | Third country (quarterly ArcGIS data) |
-| Madagascar (ACLED) | `configs/cities/madagascar.yaml` | Monthly | Unrest & political violence | Local deployment (same pipeline, related target) |
+| Location | Config | Time Step | Target Scope | Serving Status | Role |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Chicago (USA) | `configs/cities/chicago.yaml` | Weekly | Reported crime | Trained (`hist_gradient_boosting_poisson`) | Primary dataset (test area-week MAE `7.49` vs. `7.93` baseline) |
+| San Francisco (USA) | `configs/cities/san_francisco.yaml` | Weekly | Reported crime | Trained (`hist_gradient_boosting_poisson`) | Direct transfer vs. local retraining test |
+| Toronto (Canada) | `configs/cities/toronto.yaml` | Weekly | Reported crime | Trained (`hist_gradient_boosting_poisson`) | Third country (quarterly ArcGIS data) |
+| London Met (UK) | `configs/cities/uk_met.yaml` | Monthly | Reported crime | Fallback pending adapter ingestion | Second country (`data.police.uk`) |
+| Madagascar (ACLED) | `configs/cities/madagascar.yaml` | Monthly | Unrest & political violence | Fallback pending adapter ingestion | Local deployment (same pipeline, related target) |
 
 ## Team Responsibilities
 

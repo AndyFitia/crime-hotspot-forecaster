@@ -1,4 +1,4 @@
-# Replace placeholder handles with each teammate's GitHub username.
+# using GitHub username.
 
 # Member 1: Data ingestion, adapters, schema validation, DVC
 /src/crime_forecaster/data/        @member-1-data
