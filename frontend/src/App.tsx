@@ -336,6 +336,9 @@ export function App() {
             monitoring={monitoring}
             modelName={forecast?.model_name ?? null}
             isDemoFallback={forecast?.is_demo_fallback ?? false}
+            dataThroughPeriod={forecast?.data_through_period ?? null}
+            forecastHorizonSteps={forecast?.forecast_horizon_steps ?? 1}
+            weatherSource={forecast?.weather_source ?? "none"}
             onOpenModelHealth={() => setModelHealthOpen(true)}
           />
         </aside>

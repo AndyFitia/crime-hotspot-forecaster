@@ -9,6 +9,7 @@ Future incident counts must NEVER enter features for period t.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from datetime import date, timedelta
 from pathlib import Path
 
 import holidays as holidays_lib
@@ -80,7 +81,7 @@ def _merge_weather_features(
     return work
 
 
-def _complete_panel_grid(df: pd.DataFrame) -> pd.DataFrame:
+def complete_panel_grid(df: pd.DataFrame) -> pd.DataFrame:
     """Fill missing (area_id, crime_family, period_start) cells with 0 counts.
 
     Without a complete grid, `.shift(1)` could jump across missing weeks.
@@ -116,6 +117,125 @@ def _complete_panel_grid(df: pd.DataFrame) -> pd.DataFrame:
     return merged.sort_values(["area_id", "crime_family", "period_start"], ignore_index=True)
 
 
+_complete_panel_grid = complete_panel_grid
+
+
+def compute_period_calendar_features(
+    target_period: date,
+    country_code: str,
+    time_step: TimeStep,
+) -> dict[str, float]:
+    """Compute calendar seasonality and holiday indicator for a single period."""
+    iso_week = float(target_period.isocalendar().week)
+    month = float(target_period.month)
+    period_sin = float(np.sin(2.0 * np.pi * iso_week / 52.0))
+    period_cos = float(np.cos(2.0 * np.pi * iso_week / 52.0))
+
+    span_days = 7 if time_step == TimeStep.WEEK else 30
+    end_date = target_period + timedelta(days=span_days - 1)
+    years = sorted({target_period.year, end_date.year})
+    try:
+        country_holidays = holidays_lib.country_holidays(country_code, years=years)
+        holiday_dates = set(country_holidays.keys())
+    except NotImplementedError:
+        holiday_dates = set()
+
+    has_public_holiday = float(
+        any(
+            (target_period + timedelta(days=offset)) in holiday_dates for offset in range(span_days)
+        )
+    )
+    return {
+        "month": month,
+        "period_sin": period_sin,
+        "period_cos": period_cos,
+        "has_public_holiday": has_public_holiday,
+    }
+
+
+def build_next_period_features(
+    panel_history: pd.DataFrame,
+    target_period: date,
+    *,
+    country_code: str = "US",
+    temp_mean_c: float = 0.0,
+    precip_sum_mm: float = 0.0,
+) -> pd.DataFrame:
+    """Build strictly causal feature rows for `target_period` from ordered panel history.
+
+    `panel_history` must be a completed panel grid whose `incident_count` column may contain
+    floating-point values (so recursive multi-step predictions are not truncated to integers).
+    """
+    if panel_history.empty:
+        return pd.DataFrame(
+            columns=[
+                "city",
+                "area_id",
+                "area_name",
+                "period_start",
+                "time_step",
+                "crime_family",
+                "previous_period_count",
+                *ALL_FEATURE_COLUMNS,
+            ]
+        )
+
+    work = panel_history.copy()
+    work["period_start"] = pd.to_datetime(work["period_start"]).dt.date
+    work = work.sort_values(["area_id", "crime_family", "period_start"], ignore_index=True)
+
+    city = str(work["city"].iloc[0])
+    time_step_str = str(work["time_step"].iloc[0])
+    time_step_enum = TimeStep(time_step_str)
+    is_weekly = time_step_enum == TimeStep.WEEK
+    seasonal_shift = 52 if is_weekly else 12
+
+    cal = compute_period_calendar_features(target_period, country_code, time_step_enum)
+
+    rows: list[dict[str, object]] = []
+    grouped = work.groupby(["area_id", "crime_family"], sort=True)
+    for (area_id, crime_family), group in grouped:
+        vals = group["incident_count"].to_numpy(dtype=float)
+        area_name = str(group["area_name"].iloc[-1])
+        lag_1 = float(vals[-1])
+        lag_2 = float(vals[-2]) if len(vals) >= 2 else lag_1
+        lag_4 = float(vals[-4]) if len(vals) >= 4 else float(vals[0])
+        tail_4 = vals[-4:]
+        rolling_mean_4 = float(np.mean(tail_4))
+        rolling_mean_12 = float(np.mean(vals[-12:]))
+        rolling_std_4 = float(np.std(tail_4, ddof=1)) if len(tail_4) >= 2 else 0.0
+        lag_52 = float(vals[-seasonal_shift]) if len(vals) >= seasonal_shift else rolling_mean_12
+
+        rows.append(
+            {
+                "city": city,
+                "area_id": str(area_id),
+                "area_name": area_name,
+                "period_start": target_period,
+                "time_step": time_step_str,
+                "crime_family": str(crime_family),
+                "previous_period_count": lag_1,
+                "lag_1": lag_1,
+                "lag_2": lag_2,
+                "lag_4": lag_4,
+                "lag_52": lag_52,
+                "rolling_mean_4": rolling_mean_4,
+                "rolling_mean_12": rolling_mean_12,
+                "rolling_std_4": rolling_std_4,
+                "period_sin": cal["period_sin"],
+                "period_cos": cal["period_cos"],
+                "month": cal["month"],
+                "has_public_holiday": cal["has_public_holiday"],
+                "temp_mean_c": float(temp_mean_c),
+                "precip_sum_mm": float(precip_sum_mm),
+            }
+        )
+
+    return pd.DataFrame(rows).sort_values(
+        ["area_id", "crime_family", "period_start"], ignore_index=True
+    )
+
+
 def build_features(
     canonical_df: pd.DataFrame,
     country_code: str = "US",
@@ -129,7 +249,7 @@ def build_features(
     if canonical_df.empty:
         return canonical_df.copy()
 
-    panel = _complete_panel_grid(canonical_df)
+    panel = complete_panel_grid(canonical_df)
     grp = panel.groupby(["area_id", "crime_family"], sort=False)["incident_count"]
 
     # `lag_52` means "same period last year": 52 weekly periods, but 12 monthly ones
@@ -170,8 +290,9 @@ def build_features(
     panel["period_sin"] = np.sin(2.0 * np.pi * iso_week / 52.0)
     panel["period_cos"] = np.cos(2.0 * np.pi * iso_week / 52.0)
 
-    # Country-aware holiday indicator
-    years = sorted(panel["period_start"].dt.year.unique().tolist())
+    # Country-aware holiday indicator (include year + 1 for cross-year weeks like Dec 28..Jan 3)
+    raw_years = panel["period_start"].dt.year.unique().tolist()
+    years = sorted({int(y) for y in raw_years} | {int(y) + 1 for y in raw_years})
     try:
         country_holidays = holidays_lib.country_holidays(country_code, years=years)
         holiday_dates = set(country_holidays.keys())

@@ -50,11 +50,17 @@ class CitiesResponse(BaseModel):
     cities: list[CitySummary]
 
 
+WeatherSource = Literal["observed", "open_meteo_forecast", "seasonal_climatology", "none"]
+
+
 class ForecastResponse(BaseModel):
     city: str
     display_name: str
     time_step: TimeStep
     target_period: date
+    data_through_period: date | None = None
+    forecast_horizon_steps: int = 1
+    weather_source: WeatherSource = "none"
     model_name: str
     is_demo_fallback: bool
     ethical_caveat: str
@@ -65,6 +71,8 @@ class HotspotsResponse(BaseModel):
     city: str
     display_name: str
     target_period: date
+    data_through_period: date | None = None
+    forecast_horizon_steps: int = 1
     crime_family: str
     top_k: int
     ethical_caveat: str
@@ -76,6 +84,8 @@ class ExplainResponse(BaseModel):
     area_id: str
     area_name: str
     target_period: date
+    data_through_period: date | None = None
+    forecast_horizon_steps: int = 1
     crime_family: str
     predicted_count: float
     contributions: list[FeatureContribution]

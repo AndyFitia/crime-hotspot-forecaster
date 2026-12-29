@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     mlflow_tracking_username: str | None = None
     mlflow_tracking_password: str | None = None
     auto_fetch_artifacts: bool = False
+    enable_live_weather_forecast: bool = True
     dvc_remote_url: str | None = None
     dvc_username: str | None = None
     dvc_password: str | None = None
