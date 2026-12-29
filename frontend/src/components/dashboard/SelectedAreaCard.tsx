@@ -122,7 +122,9 @@ export function SelectedAreaCard({
               <span>Data through</span>
               <strong>
                 {dataThroughPeriod}
-                {forecastHorizonSteps > 1 ? ` · h+${forecastHorizonSteps}` : ""}
+                {forecastHorizonSteps > 1
+                  ? ` (${forecastHorizonSteps} ${activeCity?.time_step === "month" ? "months" : "weeks"} ahead)`
+                  : ""}
               </strong>
             </div>
           )}
