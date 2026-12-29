@@ -227,6 +227,8 @@ echo "Frontend live at: https://${SWA_HOST}"
 
 `.github/workflows/cd-deploy.yml` runs a Docker smoke test on every PR and push to `main` (using Docker Buildx GitHub Actions layer caching, `type=gha`, to keep Python dependency layers warm across runs), then deploys automatically to ACR, Azure Container Apps, and Azure Static Web Apps using OpenID Connect (OIDC) without storing static Azure passwords in GitHub.
 
+> **Path-based CD gating:** A `detect-changes` job inspects changed paths so backend changes (`src/`, `configs/`, `artifacts/models/`, `dvc.lock`, `.dvc/config`, `Dockerfile`, `.dockerignore`, `pyproject.toml`, `uv.lock`, `render.yaml`) build and deploy only ACR + Azure Container Apps, frontend changes (`frontend/`) deploy only Azure Static Web Apps, and docs-only commits skip both deploys. Manual `workflow_dispatch` runs let you target `all`, `backend`, or `frontend` explicitly.
+
 Create the Entra ID App Registration, Service Principal, least-privilege RBAC assignments, and Federated Credential:
 
 ```bash
