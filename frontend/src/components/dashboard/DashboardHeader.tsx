@@ -40,13 +40,16 @@ export function DashboardHeader({
 }: DashboardHeaderProps) {
   const isMonthly = (forecast?.time_step ?? activeCity?.time_step) === "month";
   const horizonSteps = forecast?.forecast_horizon_steps ?? 1;
+  const horizonUnit = isMonthly ? "MONTH" : "WEEK";
   const periodKind = isMonthly ? "NEXT-MONTH FORECAST" : "NEXT-WEEK FORECAST";
   const rolledLabel = isMonthly ? "THIS MONTH FORECAST" : "THIS WEEK FORECAST";
+  const isLongLag = Boolean(activeCity && activeCity.reporting_lag_days >= 30);
+  const cadenceLabel = isMonthly ? "MONTHLY FORECAST" : "WEEKLY FORECAST";
   const lagLabel =
     horizonSteps > 1
-      ? `${rolledLabel} · H+${horizonSteps}`
+      ? `${rolledLabel} · ${horizonSteps}-${horizonUnit} HORIZON`
       : activeCity
-        ? `${periodKind} · ${activeCity.reporting_lag_days}D DATA LAG`
+        ? `${isLongLag ? cadenceLabel : periodKind} · ${activeCity.reporting_lag_days}D DATA LAG`
         : periodKind;
   const periodDisplay = forecast
     ? `${isMonthly ? "Month" : "Week"} of ${forecast.target_period}`
@@ -55,7 +58,9 @@ export function DashboardHeader({
     forecast && activeCity
       ? horizonSteps > 1
         ? `Forecast for ${periodDisplay} (${horizonSteps}-step recursive roll-forward from published data through ${forecast.data_through_period ?? "latest snapshot"}).`
-        : `Next-period forecast for ${forecast.target_period} based on the latest published data through ${forecast.data_through_period ?? "latest snapshot"} (${activeCity.reporting_lag_days}-day reporting lag).`
+        : isLongLag
+          ? `${isMonthly ? "Monthly" : "Weekly"} forecast for ${periodDisplay} — the next ${isMonthly ? "month" : "week"} following ${activeCity.display_name}'s latest published release (data through ${forecast.data_through_period ?? "latest snapshot"}, ${activeCity.reporting_lag_days}-day reporting lag).`
+          : `Next-period forecast for ${forecast.target_period} based on the latest published data through ${forecast.data_through_period ?? "latest snapshot"} (${activeCity.reporting_lag_days}-day reporting lag).`
       : undefined;
 
   return (

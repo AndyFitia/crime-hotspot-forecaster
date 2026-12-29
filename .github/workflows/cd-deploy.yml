@@ -258,6 +258,7 @@ jobs:
       needs.detect-changes.outputs.backend == 'true'
       && github.event_name == 'push'
       && github.ref == 'refs/heads/main'
+      && vars.ENABLE_RENDER_FALLBACK == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Trigger Render Deploy Hook
