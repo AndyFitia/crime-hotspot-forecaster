@@ -7,7 +7,7 @@
 | chicago | week | trained | hist_gradient_boosting_poisson | 2.750 | 2.729 | baseline_rolling_4_avg | 2.858 | 4.516 | 7.493 | 1.372 | 0.884 | 0.886 | True | True |
 | madagascar | month | pending | - | - | - | - | - | - | - | - | - | - | - | - |
 | san_francisco | week | trained | hist_gradient_boosting_poisson | 2.450 | 2.498 | baseline_rolling_4_avg | 2.603 | 4.036 | 7.560 | 1.681 | 0.838 | 0.832 | True | True |
-| toronto | week | trained | xgboost_poisson | 1.122 | 1.122 | baseline_rolling_4_avg | 1.170 | 4.031 | 2.135 | 1.434 | 0.614 | 0.597 | True | True |
+| toronto | week | trained | hist_gradient_boosting_poisson | 1.122 | 1.123 | baseline_rolling_4_avg | 1.170 | 3.975 | 2.142 | 1.434 | 0.624 | 0.597 | True | True |
 | uk_met | month | pending | - | - | - | - | - | - | - | - | - | - | - | - |
 
 ## Experiment 2: direct transfer chicago -> san_francisco

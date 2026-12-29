@@ -113,15 +113,13 @@ stages:
           cache: false
 
   train_toronto:
-    cmd: uv run crime-train --city toronto --model ${train.model_name}
+    cmd: uv run crime-train --city toronto --model hist_gradient_boosting_poisson
     deps:
       - data/processed/toronto.parquet
       - data/processed/toronto_weather.parquet
       - src/crime_forecaster/features/builder.py
       - src/crime_forecaster/modeling/train.py
       - configs/pipeline.yaml
-    params:
-      - train.model_name
     outs:
       - artifacts/models/toronto/model.pkl
     metrics:

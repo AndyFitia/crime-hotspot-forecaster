@@ -255,7 +255,8 @@ stages:
       md5: d07de0d84b363d2235c8f7009c21f251
       size: 560702
   train_toronto:
-    cmd: uv run crime-train --city toronto --model all
+    cmd: uv run crime-train --city toronto --model 
+      hist_gradient_boosting_poisson
     deps:
     - path: configs/pipeline.yaml
       hash: md5
@@ -277,15 +278,12 @@ stages:
       hash: md5
       md5: 943ffc862bc59102a21e23d0ff90ad19
       size: 17604
-    params:
-      params.yaml:
-        train.model_name: all
     outs:
     - path: artifacts/models/toronto/metadata.json
       hash: md5
-      md5: 1fecd3f4af53bd75b8ed767a90998293
-      size: 2315
+      md5: 70687ba49f8d98c752067f13b6d84576
+      size: 2332
     - path: artifacts/models/toronto/model.pkl
       hash: md5
-      md5: 535b53c21ab1e8996d48d6d774367372
-      size: 1367365
+      md5: a9e47ebefa892454c5362b4da6d62530
+      size: 717958
