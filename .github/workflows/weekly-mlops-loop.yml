@@ -2,15 +2,16 @@ name: Weekly MLOps Loop (Stage 9 -> Stage 1)
 
 on:
   schedule:
-    # Every Monday at 06:00 UTC (accounts for Chicago's 7-day reporting lag)
+    # Every Monday at 06:00 UTC (respects each city's reporting lag automatically)
     - cron: "0 6 * * 1"
   workflow_dispatch:
     inputs:
       city:
-        description: "City key to refresh and monitor"
+        description: "City scope to refresh and monitor"
         type: choice
-        default: chicago
+        default: all
         options:
+          - all
           - chicago
           - san_francisco
           - toronto
@@ -19,18 +20,57 @@ on:
         type: boolean
         default: true
       force_retrain:
-        description: "Retrain even when drift/MAE thresholds are healthy"
+        description: "Retrain even when drift/MAE thresholds are healthy or no new rows arrived"
         type: boolean
         default: false
 
-permissions:
-  contents: write
-  pull-requests: write
-
 jobs:
-  monitor-and-retrain:
-    name: Refresh -> Evaluate Drift -> Conditional Retrain PR
+  plan-cities:
+    name: Plan Cities & Run Mode
     runs-on: ubuntu-latest
+    outputs:
+      cities: ${{ steps.plan.outputs.cities }}
+      dry_run: ${{ steps.plan.outputs.dry_run }}
+      force_retrain: ${{ steps.plan.outputs.force_retrain }}
+    steps:
+      - name: Resolve city matrix and execution mode
+        id: plan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_CITY: ${{ inputs.city || 'all' }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_FORCE_RETRAIN: ${{ inputs.force_retrain }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "schedule" ] || [ "$INPUT_CITY" = "all" ]; then
+            cities='["chicago","san_francisco","toronto"]'
+          else
+            cities="[\"${INPUT_CITY}\"]"
+          fi
+
+          if [ "$EVENT_NAME" = "schedule" ]; then
+            dry_run="false"
+            force_retrain="false"
+          else
+            dry_run="${INPUT_DRY_RUN:-true}"
+            force_retrain="${INPUT_FORCE_RETRAIN:-false}"
+          fi
+
+          echo "cities=${cities}" | tee -a "$GITHUB_OUTPUT"
+          echo "dry_run=${dry_run}" | tee -a "$GITHUB_OUTPUT"
+          echo "force_retrain=${force_retrain}" | tee -a "$GITHUB_OUTPUT"
+
+  monitor-and-retrain:
+    name: Refresh & Monitor (${{ matrix.city }})
+    needs: plan-cities
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        city: ${{ fromJson(needs.plan-cities.outputs.cities) }}
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@v4
 
@@ -41,27 +81,6 @@ jobs:
 
       - name: Sync dependencies (core + ml + dev)
         run: uv sync --extra ml --extra dev
-
-      - name: Resolve execution mode
-        id: mode
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          INPUT_CITY: ${{ inputs.city || 'chicago' }}
-          INPUT_DRY_RUN: ${{ inputs.dry_run }}
-          INPUT_FORCE_RETRAIN: ${{ inputs.force_retrain }}
-        run: |
-          set -euo pipefail
-          city="${INPUT_CITY}"
-          if [ "$EVENT_NAME" = "schedule" ]; then
-            dry_run="false"
-            force_retrain="false"
-          else
-            dry_run="${INPUT_DRY_RUN:-true}"
-            force_retrain="${INPUT_FORCE_RETRAIN:-false}"
-          fi
-          echo "city=${city}" | tee -a "$GITHUB_OUTPUT"
-          echo "dry_run=${dry_run}" | tee -a "$GITHUB_OUTPUT"
-          echo "force_retrain=${force_retrain}" | tee -a "$GITHUB_OUTPUT"
 
       - name: Configure DVC remote auth and pull runtime artifacts
         env:
@@ -82,7 +101,9 @@ jobs:
       - name: Run incremental refresh and drift evaluation
         id: drift
         env:
-          CITY: ${{ steps.mode.outputs.city }}
+          CITY: ${{ matrix.city }}
+          DRY_RUN: ${{ needs.plan-cities.outputs.dry_run }}
+          FORCE_RETRAIN: ${{ needs.plan-cities.outputs.force_retrain }}
           SOCRATA_APP_TOKEN: ${{ secrets.SOCRATA_APP_TOKEN }}
         run: |
           set -euo pipefail
@@ -94,16 +115,33 @@ jobs:
           data = json.loads(open(sys.argv[1], encoding="utf-8").read())
           out_path = os.environ["GITHUB_OUTPUT"]
           summary_md = os.environ["GITHUB_STEP_SUMMARY"]
+          dry_run = os.environ.get("DRY_RUN", "true") == "true"
+          force_retrain = os.environ.get("FORCE_RETRAIN", "false") == "true"
 
-          should_retrain = str(bool(data.get("should_retrain", False))).lower()
+          should_retrain = bool(data.get("should_retrain", False))
           drift_share = data.get("drifted_feature_share", 0.0)
           updated_max = data.get("updated_max_period", "")
-          new_rows = data.get("new_rows_added", 0)
+          new_rows = int(data.get("new_rows_added", 0) or 0)
+          has_new_data = new_rows > 0
           report_url = data.get("report_url", "")
-          reasons = data.get("retrain_reasons", [])
+          reasons = data.get("retrain_reasons", []) or []
+          live_mae = data.get("live_mae")
+          live_mae_degraded = live_mae is not None and any("Live MAE" in r for r in reasons)
+          should_promote = should_retrain and (has_new_data or live_mae_degraded)
+
+          if dry_run and (should_promote or force_retrain):
+              action = "Skipped (dry_run=true)"
+          elif should_retrain and not should_promote and not force_retrain:
+              action = "Skipped (0 new rows, no live MAE degradation)"
+          elif should_promote or force_retrain:
+              action = "Retrain & open promotion PR"
+          else:
+              action = "No action needed (healthy)"
 
           with open(out_path, "a", encoding="utf-8") as fh:
-              fh.write(f"should_retrain={should_retrain}\n")
+              fh.write(f"should_retrain={str(should_retrain).lower()}\n")
+              fh.write(f"should_promote={str(should_promote).lower()}\n")
+              fh.write(f"has_new_data={str(has_new_data).lower()}\n")
               fh.write(f"drifted_feature_share={drift_share}\n")
               fh.write(f"updated_max_period={updated_max}\n")
               fh.write(f"new_rows_added={new_rows}\n")
@@ -115,36 +153,50 @@ jobs:
               fh.write(f"| As-of date | `{data.get('as_of')}` |\n")
               fh.write(f"| Updated max period | `{updated_max}` |\n")
               fh.write(f"| New rows added | `{new_rows}` |\n")
+              fh.write(f"| Has new data | `{str(has_new_data).lower()}` |\n")
               fh.write(f"| Drifted feature share | `{drift_share}` |\n")
-              fh.write(f"| Live MAE | `{data.get('live_mae')}` |\n")
-              fh.write(f"| Should retrain | `{should_retrain}` |\n")
+              fh.write(f"| Live MAE | `{live_mae}` |\n")
+              fh.write(f"| Should retrain | `{str(should_retrain).lower()}` |\n")
+              fh.write(f"| Action | {action} |\n")
               if reasons:
                   fh.write("\n**Retrain reasons:**\n")
                   for reason in reasons:
                       fh.write(f"- {reason}\n")
+              fh.write("\n")
           PY
 
       - name: Upload Evidently drift report and summary
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: weekly-drift-${{ steps.mode.outputs.city }}
-          path: artifacts/reports/weekly_${{ steps.mode.outputs.city }}_*
+          name: weekly-drift-${{ matrix.city }}
+          path: artifacts/reports/weekly_${{ matrix.city }}_*
           retention-days: 30
           if-no-files-found: warn
 
       - name: Log dry-run skip notice
-        if: steps.drift.outputs.should_retrain == 'true' && steps.mode.outputs.dry_run == 'true'
+        if: >-
+          needs.plan-cities.outputs.dry_run == 'true'
+          && (steps.drift.outputs.should_promote == 'true'
+          || needs.plan-cities.outputs.force_retrain == 'true')
         run: |
-          echo "Retraining recommended for ${{ steps.mode.outputs.city }}, skipped because dry_run=true."
+          echo "Retraining recommended for ${{ matrix.city }}, skipped because dry_run=true."
+
+      - name: Log no-new-data skip notice
+        if: >-
+          steps.drift.outputs.should_retrain == 'true'
+          && steps.drift.outputs.should_promote == 'false'
+          && needs.plan-cities.outputs.force_retrain != 'true'
+        run: |
+          echo "Drift detected for ${{ matrix.city }}, but 0 new rows arrived (e.g. quarterly lag) — skipping redundant retrain PR. Use force_retrain=true to retrain anyway."
 
       - name: Retrain, push DVC snapshot, and open promotion PR
         if: >-
-          (steps.drift.outputs.should_retrain == 'true'
-          || steps.mode.outputs.force_retrain == 'true')
-          && steps.mode.outputs.dry_run != 'true'
+          (steps.drift.outputs.should_promote == 'true'
+          || needs.plan-cities.outputs.force_retrain == 'true')
+          && needs.plan-cities.outputs.dry_run != 'true'
         env:
-          CITY: ${{ steps.mode.outputs.city }}
+          CITY: ${{ matrix.city }}
           DVC_USERNAME: ${{ secrets.DVC_USERNAME }}
           DVC_PASSWORD: ${{ secrets.DVC_PASSWORD }}
           MLFLOW_TRACKING_URI_VAR: ${{ vars.MLFLOW_TRACKING_URI }}
