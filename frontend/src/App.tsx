@@ -208,6 +208,7 @@ export function App() {
       />
 
       <DashboardHeader
+        activeCity={activeCity}
         forecast={forecast}
         monitoring={monitoring}
         isDrifted={isDrifted}

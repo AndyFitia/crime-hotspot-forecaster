@@ -1,9 +1,14 @@
 import type { Theme } from "../../types/dashboard";
-import type { ForecastResponse, MonitoringResponse } from "../../types/api";
+import type {
+  CitySummary,
+  ForecastResponse,
+  MonitoringResponse,
+} from "../../types/api";
 import { BrandLogo } from "../BrandLogo";
 import { Icon } from "../Icon";
 
 interface DashboardHeaderProps {
+  activeCity: CitySummary | null;
   forecast: ForecastResponse | null;
   monitoring: MonitoringResponse | null;
   isDrifted: boolean;
@@ -18,6 +23,7 @@ interface DashboardHeaderProps {
 }
 
 export function DashboardHeader({
+  activeCity,
   forecast,
   monitoring,
   isDrifted,
@@ -30,6 +36,19 @@ export function DashboardHeader({
   onToggleLeftPanel,
   onToggleRightPanel,
 }: DashboardHeaderProps) {
+  const isMonthly = (forecast?.time_step ?? activeCity?.time_step) === "month";
+  const periodKind = isMonthly ? "NEXT-MONTH FORECAST" : "NEXT-WEEK FORECAST";
+  const lagLabel = activeCity
+    ? `${periodKind} · ${activeCity.reporting_lag_days}D DATA LAG`
+    : periodKind;
+  const periodDisplay = forecast
+    ? `${isMonthly ? "Month" : "Week"} of ${forecast.target_period}`
+    : "Preparing forecast";
+  const tooltip =
+    forecast && activeCity
+      ? `Next-period forecast for ${forecast.target_period} based on the latest published data (${activeCity.reporting_lag_days}-day reporting lag)`
+      : undefined;
+
   return (
     <header className="dashboard-header map-workspace-toolbar">
       <div className="toolbar-brand" aria-label="Crime Hotspot Forecaster">
@@ -42,9 +61,11 @@ export function DashboardHeader({
         </div>
       </div>
 
-      <div className="toolbar-context">
-        <span className="eyebrow accent-eyebrow"><span /> PREDICTIVE INTELLIGENCE</span>
-        <strong>{forecast?.target_period ?? "Preparing forecast"}</strong>
+      <div className="toolbar-context" title={tooltip}>
+        <span className="eyebrow accent-eyebrow">
+          <span /> {lagLabel}
+        </span>
+        <strong>{periodDisplay}</strong>
       </div>
 
       <div className="dashboard-header-actions">
