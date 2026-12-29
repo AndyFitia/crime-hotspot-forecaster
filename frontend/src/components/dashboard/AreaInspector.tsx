@@ -1,6 +1,7 @@
 import type {
   AreaForecast,
   CitySummary,
+  CrimeFamily,
   ExplainResponse,
   MonitoringResponse,
 } from "../../types/api";
@@ -11,6 +12,8 @@ import { SelectedAreaCard } from "./SelectedAreaCard";
 interface AreaInspectorProps {
   activeCity: CitySummary | null;
   selectedForecast: AreaForecast | undefined;
+  maxForecast: number;
+  selectedCrimeFamily: CrimeFamily;
   explanation: ExplainResponse | null;
   explainLoading: boolean;
   explainError: string | null;
@@ -23,6 +26,8 @@ interface AreaInspectorProps {
 export function AreaInspector({
   activeCity,
   selectedForecast,
+  maxForecast,
+  selectedCrimeFamily,
   explanation,
   explainLoading,
   explainError,
@@ -36,9 +41,11 @@ export function AreaInspector({
       <SelectedAreaCard
         activeCity={activeCity}
         selectedForecast={selectedForecast}
+        maxForecast={maxForecast}
       />
       <XaiTrustPanel
         explanation={explanation}
+        selectedCrimeFamily={selectedCrimeFamily}
         loading={explainLoading}
         error={explainError}
       />

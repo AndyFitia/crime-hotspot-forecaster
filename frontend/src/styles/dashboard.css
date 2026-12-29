@@ -938,6 +938,11 @@
   background: var(--green-soft);
 }
 
+.delta-neutral {
+  color: var(--text-secondary);
+  background: color-mix(in srgb, var(--surface) 70%, var(--border));
+}
+
 .confidence-block {
   padding: 11px 0 10px;
   border-top: 1px solid var(--border);
@@ -959,6 +964,7 @@
 }
 
 .confidence-track {
+  position: relative;
   height: 5px;
   margin-top: 9px;
   overflow: hidden;
@@ -973,10 +979,11 @@
 }
 
 .confidence-track i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
   display: block;
-  width: 34%;
-  height: 100%;
-  margin: 0 auto;
+  min-width: 6px;
   border-left: 2px solid var(--text);
   border-right: 2px solid var(--text);
   background: color-mix(in srgb, var(--surface) 45%, transparent);

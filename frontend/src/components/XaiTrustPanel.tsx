@@ -1,13 +1,20 @@
-import type { ExplainResponse } from "../types/api";
+import type { CrimeFamily, ExplainResponse } from "../types/api";
+import {
+  formatCrimeFamilyLabel,
+  formatFeatureLabel,
+  numberFormat,
+} from "./dashboard/dashboardUtils";
 
 interface XaiTrustPanelProps {
   explanation: ExplainResponse | null;
+  selectedCrimeFamily?: CrimeFamily;
   loading: boolean;
   error?: string | null;
 }
 
 export function XaiTrustPanel({
   explanation,
+  selectedCrimeFamily,
   loading,
   error,
 }: XaiTrustPanelProps) {
@@ -82,8 +89,16 @@ export function XaiTrustPanel({
       <h3>Why this forecast?</h3>
       <p className="xai-area-caption">
         {explanation.area_name} <span>·</span>{" "}
-        {explanation.crime_family.replaceAll("_", " ")}
+        {formatCrimeFamilyLabel(explanation.crime_family)} <span>·</span>{" "}
+        {numberFormat.format(explanation.predicted_count)} predicted
       </p>
+      {selectedCrimeFamily === "all" && (
+        <p className="xai-context-note">
+          Explanation shown for the{" "}
+          {explanation.crime_family.replaceAll("_", " ")} category; select a
+          specific category filter to explain another.
+        </p>
+      )}
 
       <div className="trust-score-row">
         <div className="trust-score-number">
@@ -134,7 +149,7 @@ export function XaiTrustPanel({
       <div className="drivers-heading">
         <div>
           <h4>Top contributing factors</h4>
-          <span>SHAP feature impact</span>
+          <span>{audit.explainer} feature impact</span>
         </div>
         <span className="drivers-legend">
           <i className="impact-positive" /> Increases{" "}
@@ -151,7 +166,9 @@ export function XaiTrustPanel({
           return (
             <div key={item.feature} className="contrib-item">
               <div className="contrib-topline">
-                <span>{item.feature.replaceAll("_", " ")}</span>
+                <span title={item.feature}>
+                  {formatFeatureLabel(item.feature)}
+                </span>
                 <strong
                   className={positive ? "contrib-positive" : "contrib-negative"}
                 >

@@ -1,10 +1,18 @@
+import { useEffect, useState } from "react";
 import { Icon } from "../Icon";
 import type { AreaForecast, CitySummary, CrimeFamily } from "../../types/api";
-import { formatDelta, getRiskLevel, numberFormat } from "./dashboardUtils";
+import {
+  formatCrimeFamilyLabel,
+  formatDelta,
+  getCityCrimeFamilyOptions,
+  getRiskLevel,
+  numberFormat,
+} from "./dashboardUtils";
 import { FilterDropdown } from "./FilterDropdown";
 
 interface ForecastSidebarProps {
   cities: CitySummary[];
+  activeCity: CitySummary | null;
   selectedCityKey: string;
   onCityChange: (cityKey: string) => void;
   forecasts: AreaForecast[];
@@ -15,6 +23,8 @@ interface ForecastSidebarProps {
   searchTerm: string;
   onSearchTermChange: (value: string) => void;
   isLoading: boolean;
+  isDemoFallback: boolean;
+  hasError: boolean;
   onClose: () => void;
   selectedCrimeFamily: CrimeFamily;
   onCrimeFamilyChange: (family: CrimeFamily) => void;
@@ -22,6 +32,7 @@ interface ForecastSidebarProps {
 
 export function ForecastSidebar({
   cities,
+  activeCity,
   selectedCityKey,
   onCityChange,
   forecasts,
@@ -32,10 +43,40 @@ export function ForecastSidebar({
   searchTerm,
   onSearchTermChange,
   isLoading,
+  isDemoFallback,
+  hasError,
   onClose,
   selectedCrimeFamily,
   onCrimeFamilyChange,
 }: ForecastSidebarProps) {
+  const [showAllAreas, setShowAllAreas] = useState(false);
+
+  useEffect(() => {
+    setShowAllAreas(false);
+  }, [selectedCityKey, selectedCrimeFamily]);
+
+  const trimmedSearch = searchTerm.trim();
+  const isUnrest = activeCity?.target_scope === "unrest_and_political_violence";
+  const periodWord =
+    activeCity?.time_step === "month" ? "prev. month" : "prev. week";
+  const visibleForecasts =
+    trimmedSearch.length > 0 || showAllAreas
+      ? rankedForecasts
+      : rankedForecasts.slice(0, 12);
+
+  let statusClass = "live-indicator";
+  let statusLabel = "LIVE";
+  if (hasError) {
+    statusClass = "live-indicator live-indicator--offline";
+    statusLabel = "OFFLINE";
+  } else if (isLoading) {
+    statusClass = "live-indicator live-indicator--syncing";
+    statusLabel = "SYNCING";
+  } else if (isDemoFallback) {
+    statusClass = "live-indicator live-indicator--demo";
+    statusLabel = "DEMO";
+  }
+
   return (
     <aside
       className="sidebar floating-sidebar"
@@ -47,8 +88,8 @@ export function ForecastSidebar({
           <span className="eyebrow">SPATIAL EXPLORER</span>
           <div className="sidebar-title-row">
             <strong>Forecast explorer</strong>
-            <span className="live-indicator">
-              <i /> LIVE
+            <span className={statusClass}>
+              <i /> {statusLabel}
             </span>
           </div>
         </div>
@@ -82,14 +123,10 @@ export function ForecastSidebar({
           label="Crime category"
           value={selectedCrimeFamily}
           icon="layers"
-          options={[
-            { value: "all", label: "All crime" },
-            { value: "violent", label: "Violent crime" },
-            { value: "property", label: "Property crime" },
-            { value: "vehicle", label: "Vehicle crime" },
-            { value: "drugs", label: "Drug-related crime" },
-            { value: "public_order", label: "Public order" },
-          ]}
+          options={getCityCrimeFamilyOptions(
+            selectedCityKey,
+            activeCity?.target_scope,
+          )}
           onChange={(value) => onCrimeFamilyChange(value as CrimeFamily)}
         />
       </section>
@@ -106,7 +143,11 @@ export function ForecastSidebar({
             <h2>Priority areas</h2>
           </div>
 
-          <span className="count-chip">{forecasts.length}</span>
+          <span className="count-chip">
+            {trimmedSearch
+              ? `${rankedForecasts.length}/${forecasts.length}`
+              : forecasts.length}
+          </span>
         </div>
 
         <label className="search-field">
@@ -136,12 +177,22 @@ export function ForecastSidebar({
             <div className="list-empty">Loading forecast areas…</div>
           )}
 
-          {!isLoading && rankedForecasts.length === 0 && (
-            <div className="list-empty">No matching areas found.</div>
+          {!isLoading && forecasts.length === 0 && (
+            <div className="list-empty">
+              No reported incidents available for this category.
+            </div>
           )}
 
           {!isLoading &&
-            rankedForecasts.slice(0, 12).map((item, index) => {
+            forecasts.length > 0 &&
+            rankedForecasts.length === 0 && (
+              <div className="list-empty">
+                No areas match “{trimmedSearch}”.
+              </div>
+            )}
+
+          {!isLoading &&
+            visibleForecasts.map((item, index) => {
               const risk = getRiskLevel(item.predicted_count, maxForecast);
               const active = item.area_id === selectedAreaId;
 
@@ -164,7 +215,9 @@ export function ForecastSidebar({
 
                   <span className="area-copy">
                     <strong>{item.area_name}</strong>
-                    <span>{item.crime_family.replaceAll("_", " ")}</span>
+                    <span>
+                      {formatCrimeFamilyLabel(item.crime_family, isUnrest)}
+                    </span>
 
                     <span className="area-meter">
                       <i style={{ width: `${barWidth}%` }} />
@@ -180,12 +233,24 @@ export function ForecastSidebar({
                     </small>
 
                     <small className="area-delta">
-                      {formatDelta(item.delta_pct)} vs previous
+                      {formatDelta(item.delta_pct)} vs {periodWord}
                     </small>
                   </span>
                 </button>
               );
             })}
+
+          {!isLoading && !trimmedSearch && rankedForecasts.length > 12 && (
+            <button
+              type="button"
+              className="area-list-expand-btn"
+              onClick={() => setShowAllAreas((prev) => !prev)}
+            >
+              {showAllAreas
+                ? "Show top 12 areas"
+                : `Show all ${rankedForecasts.length} areas`}
+            </button>
+          )}
         </div>
       </section>
     </aside>

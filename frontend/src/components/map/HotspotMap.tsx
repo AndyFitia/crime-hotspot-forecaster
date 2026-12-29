@@ -5,6 +5,7 @@ import "leaflet/dist/leaflet.css";
 import type { AreaForecast, CitySummary } from "../../types/api";
 import { useCityBoundaries } from "../../hooks/useCityBoundaries";
 import { matchForecastAreaToBoundary } from "../../utils/areaMatching";
+import { numberFormat } from "../dashboard/dashboardUtils";
 
 type MapTheme = "light" | "dark";
 
@@ -38,6 +39,7 @@ function getBoundaryName(
 function createAreaTooltip(
   areaName: string,
   forecast: AreaForecast | undefined,
+  isUnrest: boolean,
 ): HTMLElement {
   const container = document.createElement("div");
   container.className = "map-tooltip-content";
@@ -46,8 +48,9 @@ function createAreaTooltip(
   title.textContent = areaName;
 
   const details = document.createElement("span");
+  const noun = isUnrest ? "predicted events" : "predicted incidents";
   details.textContent = forecast
-    ? `${forecast.predicted_count.toFixed(1)} predicted incidents · 95% prediction interval: ${forecast.lower_bound.toFixed(0)}–${forecast.upper_bound.toFixed(0)}`
+    ? `${numberFormat.format(forecast.predicted_count)} ${noun} · 95% PI: ${numberFormat.format(forecast.lower_bound)}–${numberFormat.format(forecast.upper_bound)}`
     : "No matched forecast available";
 
   container.append(title, details);
@@ -72,7 +75,9 @@ export function HotspotMap({
   const mapRef = useRef<L.Map | null>(null);
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
   const baseLayerRef = useRef<L.TileLayer | null>(null);
+  const prevCityRef = useRef<string>(city.city);
 
+  const isUnrest = city.target_scope === "unrest_and_political_violence";
   const { geoJson, loading, error } = useCityBoundaries(city.city);
 
   // Only real forecasts from compatible geographic units can colour polygons.
@@ -222,7 +227,7 @@ export function HotspotMap({
           const areaName = getBoundaryName(city.city, properties);
           const forecast = matchedForecasts.get(feature);
 
-          layer.bindTooltip(createAreaTooltip(areaName, forecast), {
+          layer.bindTooltip(createAreaTooltip(areaName, forecast, isUnrest), {
             className: "sentinel-map-tooltip",
             direction: "top",
             sticky: true,
@@ -273,7 +278,7 @@ export function HotspotMap({
         fillOpacity: 0.72,
       });
 
-      marker.bindTooltip(createAreaTooltip(item.area_name, item), {
+      marker.bindTooltip(createAreaTooltip(item.area_name, item, isUnrest), {
         className: "sentinel-map-tooltip",
         direction: "top",
       });
@@ -290,12 +295,18 @@ export function HotspotMap({
     matchedForecasts,
     matchedAreaIds,
     theme,
+    isUnrest,
   ]);
 
-  // Focus the map on the selected polygon or forecast marker.
+  // Focus the map on the selected polygon or forecast marker (skip right after city switches).
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !selectedAreaId) return;
+
+    if (prevCityRef.current !== city.city) {
+      prevCityRef.current = city.city;
+      return;
+    }
 
     const selectedFeature = geoJson?.features.find(
       (feature) => matchedForecasts.get(feature)?.area_id === selectedAreaId,

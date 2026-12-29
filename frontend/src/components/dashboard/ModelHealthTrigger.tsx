@@ -1,5 +1,6 @@
 import type { MonitoringResponse } from "../../types/api";
 import { Icon } from "../Icon";
+import { formatModelName } from "./dashboardUtils";
 
 interface ModelHealthTriggerProps {
   monitoring: MonitoringResponse;
@@ -15,16 +16,18 @@ export function ModelHealthTrigger({
   onClick,
 }: ModelHealthTriggerProps) {
   const { status } = monitoring;
-  const needsReview = status.should_retrain || status.drift_detected;
+  const statusHeading = status.should_retrain
+    ? "Model review recommended"
+    : status.drift_detected
+      ? "Feature drift detected"
+      : "Model healthy";
 
   return (
     <div className="model-health-trigger" aria-label="Model health summary">
       <div className="model-health-trigger__copy">
         <span className="eyebrow">MODEL OPERATIONS</span>
-        <strong>
-          {needsReview ? "Model review recommended" : "No drift detected"}
-        </strong>
-        <span>{modelName ?? "Model information unavailable"}</span>
+        <strong>{statusHeading}</strong>
+        <span title={modelName ?? undefined}>{formatModelName(modelName)}</span>
       </div>
       <div className="model-health-trigger__actions">
         {isDemoFallback && (

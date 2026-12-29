@@ -190,6 +190,16 @@ export function App() {
     (item) => item.area_id === selectedAreaId,
   );
   const isDrifted = monitoring?.status.should_retrain ?? false;
+  const isLocalHost =
+    typeof window !== "undefined" &&
+    (window.location.hostname === "localhost" ||
+      window.location.hostname === "127.0.0.1");
+
+  const handleCityChange = (nextCity: string) => {
+    setSelectedCityKey(nextCity);
+    setSearchTerm("");
+    setSelectedCrimeFamily("all");
+  };
 
   return (
     <div
@@ -208,6 +218,7 @@ export function App() {
       />
 
       <DashboardHeader
+        activeCity={activeCity}
         forecast={forecast}
         monitoring={monitoring}
         isDrifted={isDrifted}
@@ -221,6 +232,7 @@ export function App() {
             currentTheme === "light" ? "dark" : "light",
           )
         }
+        onOpenModelHealth={() => setModelHealthOpen(true)}
         onToggleLeftPanel={() => {
           if (window.matchMedia("(max-width: 1120px)").matches) {
             setRightPanelOpen(false);
@@ -243,8 +255,17 @@ export function App() {
               <div>
                 <strong>We couldn’t load the forecast.</strong>
                 <p>
-                  {error}. Start the backend with <code>make run-api</code>,
-                  then refresh.
+                  {isLocalHost ? (
+                    <>
+                      {error}. Start the backend with <code>make run-api</code>,
+                      then refresh.
+                    </>
+                  ) : (
+                    <>
+                      {error}. The forecast API may be waking up or temporarily
+                      unreachable—please click Refresh in a few seconds.
+                    </>
+                  )}
                 </p>
               </div>
             </div>
@@ -263,8 +284,9 @@ export function App() {
         <div className="map-workspace-left-rail">
           <ForecastSidebar
             cities={cities}
+            activeCity={activeCity}
             selectedCityKey={selectedCityKey}
-            onCityChange={setSelectedCityKey}
+            onCityChange={handleCityChange}
             forecasts={forecasts}
             rankedForecasts={rankedForecasts}
             maxForecast={maxForecast}
@@ -273,6 +295,8 @@ export function App() {
             searchTerm={searchTerm}
             onSearchTermChange={setSearchTerm}
             isLoading={isLoading}
+            isDemoFallback={forecast?.is_demo_fallback ?? false}
+            hasError={Boolean(error)}
             onClose={() => setLeftPanelOpen(false)}
             selectedCrimeFamily={selectedCrimeFamily}
             onCrimeFamilyChange={setSelectedCrimeFamily}
@@ -304,6 +328,8 @@ export function App() {
           <AreaInspector
             activeCity={activeCity}
             selectedForecast={selectedForecast}
+            maxForecast={maxForecast}
+            selectedCrimeFamily={selectedCrimeFamily}
             explanation={explanation}
             explainLoading={explainLoading}
             explainError={explainError}
@@ -330,8 +356,10 @@ export function App() {
           activeCity={activeCity}
           forecast={forecast}
           monitoring={monitoring}
+          selectedCrimeFamily={selectedCrimeFamily}
           isDrifted={isDrifted}
           isLoading={isLoading}
+          onOpenModelHealth={() => setModelHealthOpen(true)}
         />
       </div>
 
