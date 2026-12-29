@@ -127,20 +127,26 @@ jobs:
           reasons = data.get("retrain_reasons", []) or []
           live_mae = data.get("live_mae")
           live_mae_degraded = live_mae is not None and any("Live MAE" in r for r in reasons)
-          should_promote = should_retrain and (has_new_data or live_mae_degraded)
+          should_retrain_model = (should_retrain and (has_new_data or live_mae_degraded)) or force_retrain
+          should_refresh_data_only = has_new_data and not should_retrain_model
 
-          if dry_run and (should_promote or force_retrain):
-              action = "Skipped (dry_run=true)"
-          elif should_retrain and not should_promote and not force_retrain:
+          if dry_run and should_retrain_model:
+              action = "Skipped retrain (dry_run=true)"
+          elif dry_run and should_refresh_data_only:
+              action = "Skipped data refresh (dry_run=true)"
+          elif should_retrain and not should_retrain_model and not force_retrain:
               action = "Skipped (0 new rows, no live MAE degradation)"
-          elif should_promote or force_retrain:
+          elif should_retrain_model:
               action = "Retrain & open promotion PR"
+          elif should_refresh_data_only:
+              action = "Refresh data snapshot & open PR (model healthy)"
           else:
               action = "No action needed (healthy)"
 
           with open(out_path, "a", encoding="utf-8") as fh:
               fh.write(f"should_retrain={str(should_retrain).lower()}\n")
-              fh.write(f"should_promote={str(should_promote).lower()}\n")
+              fh.write(f"should_retrain_model={str(should_retrain_model).lower()}\n")
+              fh.write(f"should_refresh_data_only={str(should_refresh_data_only).lower()}\n")
               fh.write(f"has_new_data={str(has_new_data).lower()}\n")
               fh.write(f"drifted_feature_share={drift_share}\n")
               fh.write(f"updated_max_period={updated_max}\n")
@@ -177,26 +183,31 @@ jobs:
       - name: Log dry-run skip notice
         if: >-
           needs.plan-cities.outputs.dry_run == 'true'
-          && (steps.drift.outputs.should_promote == 'true'
-          || needs.plan-cities.outputs.force_retrain == 'true')
+          && (steps.drift.outputs.should_retrain_model == 'true'
+          || steps.drift.outputs.should_refresh_data_only == 'true')
         run: |
-          echo "Retraining recommended for ${{ matrix.city }}, skipped because dry_run=true."
+          if [ "${{ steps.drift.outputs.should_retrain_model }}" = "true" ]; then
+            echo "Retraining recommended for ${{ matrix.city }}, skipped because dry_run=true."
+          else
+            echo "Data refresh available for ${{ matrix.city }} (model healthy), skipped because dry_run=true."
+          fi
 
       - name: Log no-new-data skip notice
         if: >-
           steps.drift.outputs.should_retrain == 'true'
-          && steps.drift.outputs.should_promote == 'false'
+          && steps.drift.outputs.should_retrain_model == 'false'
           && needs.plan-cities.outputs.force_retrain != 'true'
         run: |
           echo "Drift detected for ${{ matrix.city }}, but 0 new rows arrived (e.g. quarterly lag) — skipping redundant retrain PR. Use force_retrain=true to retrain anyway."
 
-      - name: Retrain, push DVC snapshot, and open promotion PR
+      - name: Promote data snapshot (and retrain when triggered)
         if: >-
-          (steps.drift.outputs.should_promote == 'true'
-          || needs.plan-cities.outputs.force_retrain == 'true')
+          (steps.drift.outputs.should_retrain_model == 'true'
+          || steps.drift.outputs.should_refresh_data_only == 'true')
           && needs.plan-cities.outputs.dry_run != 'true'
         env:
           CITY: ${{ matrix.city }}
+          SHOULD_RETRAIN_MODEL: ${{ steps.drift.outputs.should_retrain_model }}
           DVC_USERNAME: ${{ secrets.DVC_USERNAME }}
           DVC_PASSWORD: ${{ secrets.DVC_PASSWORD }}
           MLFLOW_TRACKING_URI_VAR: ${{ vars.MLFLOW_TRACKING_URI }}
@@ -206,49 +217,71 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          if [ -n "$MLFLOW_TRACKING_URI_VAR" ]; then
-            export MLFLOW_TRACKING_URI="$MLFLOW_TRACKING_URI_VAR"
-          else
-            DERIVED_URI="$(uv run python -c "
+          if [ "$SHOULD_RETRAIN_MODEL" = "true" ]; then
+            if [ -n "$MLFLOW_TRACKING_URI_VAR" ]; then
+              export MLFLOW_TRACKING_URI="$MLFLOW_TRACKING_URI_VAR"
+            else
+              DERIVED_URI="$(uv run python -c "
           from pathlib import Path
           from crime_forecaster.core.artifacts import parse_dvc_remote_url
           url = parse_dvc_remote_url(Path('.dvc/config')) or ''
           print(url[:-4] + '.mlflow' if url.endswith('.dvc') else '')
           ")"
-            if [ -n "$DERIVED_URI" ]; then
-              export MLFLOW_TRACKING_URI="$DERIVED_URI"
+              if [ -n "$DERIVED_URI" ]; then
+                export MLFLOW_TRACKING_URI="$DERIVED_URI"
+              fi
             fi
+            export MLFLOW_TRACKING_USERNAME="$DVC_USERNAME"
+            export MLFLOW_TRACKING_PASSWORD="$DVC_PASSWORD"
+
+            uv run crime-train --city "$CITY" --model hist_gradient_boosting_poisson --split-mode rolling
+            uv run dvc commit --force "ingest_${CITY}" "ingest_${CITY}_weather" "train_${CITY}"
+            uv run dvc push "ingest_${CITY}" "ingest_${CITY}_weather" "train_${CITY}"
+
+            if [ -z "$(git status --porcelain dvc.lock "artifacts/models/${CITY}/metadata.json")" ]; then
+              echo "No changes detected in dvc.lock or metadata.json; skipping PR."
+              exit 0
+            fi
+
+            BRANCH="chore/weekly-retrain-${CITY}"
+            PR_TITLE="chore(mlops): weekly retrain ${CITY} (${UPDATED_MAX_PERIOD})"
+            UPDATED_FILES="\`dvc.lock\`, \`artifacts/models/${CITY}/metadata.json\`"
+            COMMIT_FILES=("dvc.lock" "artifacts/models/${CITY}/metadata.json")
+            SUMMARY_NOTE="Model retrained with \`--split-mode rolling\` and promoted alongside the refreshed data snapshot."
+          else
+            uv run dvc commit --force "ingest_${CITY}" "ingest_${CITY}_weather"
+            uv run dvc push "ingest_${CITY}" "ingest_${CITY}_weather"
+
+            if [ -z "$(git status --porcelain dvc.lock)" ]; then
+              echo "No changes detected in dvc.lock; skipping PR."
+              exit 0
+            fi
+
+            BRANCH="chore/weekly-refresh-${CITY}"
+            PR_TITLE="chore(mlops): weekly data refresh ${CITY} (${UPDATED_MAX_PERIOD})"
+            UPDATED_FILES="\`dvc.lock\`"
+            COMMIT_FILES=("dvc.lock")
+            SUMMARY_NOTE="Drift and live MAE remain healthy; existing \`model.pkl\` is kept unchanged and only the data snapshot is refreshed."
           fi
-          export MLFLOW_TRACKING_USERNAME="$DVC_USERNAME"
-          export MLFLOW_TRACKING_PASSWORD="$DVC_PASSWORD"
 
-          uv run crime-train --city "$CITY" --model hist_gradient_boosting_poisson
-          uv run dvc commit --force "ingest_${CITY}" "ingest_${CITY}_weather" "train_${CITY}"
-          uv run dvc push "ingest_${CITY}" "ingest_${CITY}_weather" "train_${CITY}"
-
-          if [ -z "$(git status --porcelain dvc.lock "artifacts/models/${CITY}/metadata.json")" ]; then
-            echo "No changes detected in dvc.lock or metadata.json; skipping PR."
-            exit 0
-          fi
-
-          BRANCH="chore/weekly-retrain-${CITY}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$BRANCH"
-          git add dvc.lock "artifacts/models/${CITY}/metadata.json"
-          git commit -m "chore(mlops): weekly retrain ${CITY} (${UPDATED_MAX_PERIOD})"
+          git add "${COMMIT_FILES[@]}"
+          git commit -m "$PR_TITLE"
           git push --force-with-lease origin "$BRANCH"
 
-          PR_TITLE="chore(mlops): weekly retrain ${CITY} (${UPDATED_MAX_PERIOD})"
           PR_BODY="$(cat <<EOF
           Automated weekly MLOps loop update for \`${CITY}\`.
 
           - **Updated max period:** \`${UPDATED_MAX_PERIOD}\`
           - **New rows added:** \`${NEW_ROWS_ADDED}\`
           - **Drifted feature share:** \`${DRIFT_SHARE}\`
-          - **Updated files:** \`dvc.lock\`, \`artifacts/models/${CITY}/metadata.json\`
+          - **Updated files:** ${UPDATED_FILES}
 
-          Merging this PR triggers \`cd-deploy.yml\` to rebuild the container image and deploy the updated model to Azure Container Apps.
+          ${SUMMARY_NOTE}
+
+          Merging this PR triggers \`cd-deploy.yml\` to rebuild the container image and deploy to Azure Container Apps.
           EOF
           )"
 

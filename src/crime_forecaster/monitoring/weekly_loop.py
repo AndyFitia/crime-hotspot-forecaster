@@ -21,7 +21,13 @@ from crime_forecaster.data.validation import (
     validate_weather_dataframe,
 )
 from crime_forecaster.data.weather import OpenMeteoWeatherClient
-from crime_forecaster.monitoring.drift import evaluate_city_drift, load_live_and_reference_mae
+from crime_forecaster.features.builder import NUMERIC_FEATURE_COLUMNS
+from crime_forecaster.monitoring.drift import (
+    CALENDAR_CLOCK_FEATURES,
+    CITY_LEVEL_WEATHER_FEATURES,
+    evaluate_city_drift,
+    load_live_and_reference_mae,
+)
 from crime_forecaster.monitoring.scoring import run_scoring
 
 logger = logging.getLogger(__name__)
@@ -294,17 +300,50 @@ def run_weekly_loop(
     report_path = reports_dir / f"weekly_{city}_drift.html"
 
     source_df = pd.read_parquet(data_path)
+    source_dates = pd.to_datetime(source_df["period_start"]).dt.date
+    unique_periods = sorted(source_dates.unique())
+    win = int(
+        monitoring_config.get("yoy_window_weeks", 12)
+        if cfg.time_step == TimeStep.WEEK
+        else monitoring_config.get("yoy_window_months", 6)
+    )
+    ref_start_ts: pd.Timestamp | None = None
+    cur_end_ts: pd.Timestamp | None = None
+    if unique_periods:
+        cur_periods = unique_periods[-win:]
+        cur_start_d, cur_end_d = cur_periods[0], cur_periods[-1]
+        if cfg.time_step == TimeStep.WEEK:
+            yoy_ref_start = cur_start_d - timedelta(days=364)
+            yoy_ref_end = cur_end_d - timedelta(days=364)
+        else:
+            yoy_ref_start = date(cur_start_d.year - 1, cur_start_d.month, 1)
+            yoy_ref_end = date(cur_end_d.year - 1, cur_end_d.month, 1)
+        ref_period_count = sum(1 for p in unique_periods if yoy_ref_start <= p <= yoy_ref_end)
+        if yoy_ref_end < cur_start_d and ref_period_count >= 4:
+            ref_start_ts = pd.Timestamp(yoy_ref_start)
+            ref_end = pd.Timestamp(yoy_ref_end)
+            cur_start = pd.Timestamp(cur_start_d)
+            cur_end_ts = pd.Timestamp(cur_end_d)
+
+    monitored_cols = tuple(
+        c for c in (*NUMERIC_FEATURE_COLUMNS, "incident_count") if c not in CALENDAR_CLOCK_FEATURES
+    )
     drift_summary = evaluate_city_drift(
         city=city,
         source_df=source_df,
         country_code=cfg.country_code,
+        ref_start=ref_start_ts,
         ref_end=ref_end,
         cur_start=cur_start,
+        cur_end=cur_end_ts,
         monitoring_config=monitoring_config,
         report_path=report_path,
         weather_path=weather_path,
         live_mae=live_mae,
         reference_mae=reference_mae,
+        feature_columns=monitored_cols,
+        min_ks_stat=float(monitoring_config.get("min_ks_stat_threshold", 0.08)),
+        deduplicate_by_period_columns=tuple(CITY_LEVEL_WEATHER_FEATURES),
     )
 
     payload: dict[str, Any] = {

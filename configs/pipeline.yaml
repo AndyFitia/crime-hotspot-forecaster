@@ -40,6 +40,9 @@ monitoring:
   mae_degradation_ratio_threshold: 1.15   # Retrain if live MAE exceeds baseline/val MAE by >15%
   drift_share_threshold: 0.30             # Retrain if >=30% of features drift in Evidently
   p_value_threshold: 0.05
+  min_ks_stat_threshold: 0.08             # Minimum KS effect size to prevent large-N false alarms
+  yoy_window_weeks: 12
+  yoy_window_months: 6
   min_logged_periods_for_eval: 2
   reference_period_end: "2024-12-31"
   current_period_start: "2025-01-01"
