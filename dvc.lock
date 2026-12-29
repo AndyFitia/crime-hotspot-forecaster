@@ -5,24 +5,24 @@ stages:
     deps:
     - path: configs/cities/chicago.yaml
       hash: md5
-      md5: 781bf6a5e1347d0765df469e779f6fe4
-      size: 830
+      md5: e30ddeb82efc2fd7fca64397aa85f5fc
+      size: 805
     - path: configs/maps/chicago_areas.csv
       hash: md5
-      md5: b1781e0784dac81e7759391931a07747
-      size: 1250
+      md5: 908f8689053a32c56f0428380fbceff7
+      size: 1172
     - path: configs/maps/chicago_iucr.csv
       hash: md5
-      md5: b6fe9d3c356a8de08431e802c9e33f72
-      size: 670
+      md5: 2eb40598fea747659acda4820e7ad5c6
+      size: 644
     - path: src/crime_forecaster/data/adapters/socrata.py
       hash: md5
-      md5: b2aa04e09697285a29c2026858d1e17e
-      size: 8471
+      md5: 135af75519e77b4d9e746b93f8f186b0
+      size: 8237
     - path: src/crime_forecaster/data/base.py
       hash: md5
-      md5: dac7ecd31a402c64b1152d28b3899746
-      size: 10379
+      md5: 57673e049426552612ceda53f58777e4
+      size: 10114
     params:
       params.yaml:
         ingest.end_date: '2026-09-20'
@@ -30,28 +30,28 @@ stages:
     outs:
     - path: data/processed/chicago.parquet
       hash: md5
-      md5: 781a1e9a652074e9a1cd7280b09576d1
-      size: 184263
+      md5: fff42b84daaf0749fc4349cd18c653ce
+      size: 191971
   ingest_chicago_weather:
     cmd: uv run crime-ingest-weather --city chicago --start 2021-01-01 --end 
       2026-09-20
     deps:
     - path: configs/cities/chicago.yaml
       hash: md5
-      md5: 781bf6a5e1347d0765df469e779f6fe4
-      size: 830
+      md5: e30ddeb82efc2fd7fca64397aa85f5fc
+      size: 805
     - path: src/crime_forecaster/data/http.py
       hash: md5
-      md5: 0a618dffcd49a10668769cbdaec74647
-      size: 2692
+      md5: e4168afbe847bdd76cce7024ff6d09f5
+      size: 2611
     - path: src/crime_forecaster/data/validation.py
       hash: md5
-      md5: cff0cd6cfdcb54265754bd0b13732881
-      size: 4779
+      md5: 768b5b1ee4797aab25a029f9cd2bc852
+      size: 4647
     - path: src/crime_forecaster/data/weather.py
       hash: md5
-      md5: 7b28e8b6c5311da25d2439a058d546bd
-      size: 3923
+      md5: e3992f85c4c57d7f68765a3ed62a425d
+      size: 3832
     params:
       params.yaml:
         ingest.end_date: '2026-09-20'
@@ -59,43 +59,43 @@ stages:
     outs:
     - path: data/processed/chicago_weather.parquet
       hash: md5
-      md5: be9f92c1513ee4bc9741808993a237c3
-      size: 7819
+      md5: 94df98c5eb71621653459ba2043aca60
+      size: 7966
   train_chicago:
     cmd: uv run crime-train --city chicago --model all
     deps:
     - path: configs/pipeline.yaml
       hash: md5
-      md5: 1f67640ab0b61fa86d59a5df562f4683
-      size: 1399
+      md5: e1f2860d6e50614c5fa4c5b777cd1bc1
+      size: 1354
     - path: data/processed/chicago.parquet
       hash: md5
-      md5: 781a1e9a652074e9a1cd7280b09576d1
-      size: 184263
+      md5: fff42b84daaf0749fc4349cd18c653ce
+      size: 191971
     - path: data/processed/chicago_weather.parquet
       hash: md5
-      md5: be9f92c1513ee4bc9741808993a237c3
-      size: 7819
+      md5: 94df98c5eb71621653459ba2043aca60
+      size: 7966
     - path: src/crime_forecaster/features/builder.py
       hash: md5
-      md5: 5f5056f4d5237f50e90f1a656e07b938
-      size: 7711
+      md5: afcea4dc151934e38c5080e7bf6c6793
+      size: 7508
     - path: src/crime_forecaster/modeling/train.py
       hash: md5
-      md5: 943ffc862bc59102a21e23d0ff90ad19
-      size: 17604
+      md5: 99efac6d1bd2932c50dbc25b5acbacdd
+      size: 17140
     params:
       params.yaml:
         train.model_name: all
     outs:
     - path: artifacts/models/chicago/metadata.json
       hash: md5
-      md5: 095db574584dcb9a9bcc9aab8bd9ca3e
-      size: 2345
+      md5: 1602ba7079e2a743596b97f885de710c
+      size: 2252
     - path: artifacts/models/chicago/model.pkl
       hash: md5
-      md5: dd965afd6b9528930c653ce4452489b4
-      size: 733246
+      md5: 62cd6c52d02ee7ad93d95b7b63b21c29
+      size: 568934
   ingest_san_francisco:
     cmd: uv run crime-ingest --city san_francisco --start 2021-01-01 --end 
       2026-09-20
