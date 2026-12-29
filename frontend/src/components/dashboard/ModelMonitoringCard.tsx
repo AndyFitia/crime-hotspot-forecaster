@@ -1,5 +1,10 @@
 import type { MonitoringResponse } from "../../types/api";
 import { Icon } from "../Icon";
+import {
+  formatFeatureLabel,
+  formatModelName,
+  formatPValue,
+} from "./dashboardUtils";
 
 interface ModelMonitoringCardProps {
   monitoring: MonitoringResponse;
@@ -7,21 +12,8 @@ interface ModelMonitoringCardProps {
   isDemoFallback: boolean;
 }
 
-function formatModelName(value: string | null): string {
-  if (!value) return "Model information unavailable";
-  return value
-    .split(/[_\s-]+/)
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
-}
-
 function formatMetric(value: number | null): string {
   return value === null || !Number.isFinite(value) ? "—" : value.toFixed(4);
-}
-
-function formatFeatureName(value: string): string {
-  return value.replace(/_/g, " ");
 }
 
 export function ModelMonitoringCard({
@@ -123,8 +115,8 @@ export function ModelMonitoringCard({
             const isDrifted = pValue < 0.05;
             return (
               <div className="monitor-feature-row" key={feature}>
-                <span>{formatFeatureName(feature)}</span>
-                <code>{pValue.toExponential(2)}</code>
+                <span title={feature}>{formatFeatureLabel(feature)}</span>
+                <code>{formatPValue(pValue)}</code>
                 <span
                   className={
                     isDrifted
@@ -171,13 +163,15 @@ export function ModelMonitoringCard({
 
       <div className="monitor-footer">
         <span>Evaluated {new Date(status.evaluated_at).toLocaleString()}</span>
-        {status.report_url ? (
+        {status.report_url && /^https?:\/\//i.test(status.report_url) ? (
           <a href={status.report_url} target="_blank" rel="noreferrer">
             View report <Icon name="external-link" size={12} />
           </a>
         ) : (
           <span className="monitor-report-unavailable">
-            No report available
+            {status.report_url
+              ? "Evidently report available in CI artifacts"
+              : "No hosted report link"}
           </span>
         )}
       </div>

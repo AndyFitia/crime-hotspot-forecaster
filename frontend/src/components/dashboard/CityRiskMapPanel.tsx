@@ -44,7 +44,7 @@ export function CityRiskMapPanel({
         {isLoading && (
           <div className="map-loading">
             <span className="loading-spinner" />
-            Preparing geographic intelligence…
+            Loading forecast map…
           </div>
         )}
 
@@ -83,7 +83,7 @@ export function CityRiskMapPanel({
 
         <div className="map-overlay-note">
           <Icon name="mouse-pointer-2" size={13} />
-          Select a highlighted area to inspect its forecast
+          Select an area on the map to inspect its forecast
         </div>
       </div>
     </section>

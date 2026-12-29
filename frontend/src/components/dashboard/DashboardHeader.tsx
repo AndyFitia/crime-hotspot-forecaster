@@ -18,6 +18,7 @@ interface DashboardHeaderProps {
   rightPanelOpen: boolean;
   onRefresh: () => void;
   onToggleTheme: () => void;
+  onOpenModelHealth?: () => void;
   onToggleLeftPanel: () => void;
   onToggleRightPanel: () => void;
 }
@@ -33,6 +34,7 @@ export function DashboardHeader({
   rightPanelOpen,
   onRefresh,
   onToggleTheme,
+  onOpenModelHealth,
   onToggleLeftPanel,
   onToggleRightPanel,
 }: DashboardHeaderProps) {
@@ -95,10 +97,15 @@ export function DashboardHeader({
         </button>
 
         {monitoring && (
-          <div className={`system-status ${isDrifted ? "status-warning" : ""}`}>
+          <button
+            type="button"
+            className={`system-status ${isDrifted ? "status-warning" : ""}`}
+            onClick={onOpenModelHealth}
+            title="Open model health diagnostics"
+          >
             <i />
             <span>{isDrifted ? "Model review required" : "Model healthy"}</span>
-          </div>
+          </button>
         )}
 
         <button

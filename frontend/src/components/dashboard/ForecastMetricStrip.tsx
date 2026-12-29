@@ -1,23 +1,33 @@
 import { Icon } from "../Icon";
-import type { CitySummary, ForecastResponse, MonitoringResponse } from "../../types/api";
-import { numberFormat } from "./dashboardUtils";
+import type {
+  CitySummary,
+  CrimeFamily,
+  ForecastResponse,
+  MonitoringResponse,
+} from "../../types/api";
+import { formatCrimeFamilyLabel, numberFormat } from "./dashboardUtils";
 
 interface ForecastMetricStripProps {
   activeCity: CitySummary | null;
   forecast: ForecastResponse | null;
   monitoring: MonitoringResponse | null;
+  selectedCrimeFamily: CrimeFamily;
   isDrifted: boolean;
   isLoading: boolean;
+  onOpenModelHealth?: () => void;
 }
 
 export function ForecastMetricStrip({
   activeCity,
   forecast,
   monitoring,
+  selectedCrimeFamily,
   isDrifted,
   isLoading,
+  onOpenModelHealth,
 }: ForecastMetricStripProps) {
   const forecasts = forecast?.forecasts ?? [];
+  const isUnrest = activeCity?.target_scope === "unrest_and_political_violence";
   const totalPredicted = forecasts.reduce(
     (sum, item) => sum + item.predicted_count,
     0,
@@ -30,6 +40,8 @@ export function ForecastMetricStrip({
     null,
   );
 
+  const canOpenHealth = Boolean(monitoring && onOpenModelHealth);
+
   return (
     <section className="metric-strip" aria-label="Forecast summary">
       <article className="summary-metric">
@@ -37,10 +49,13 @@ export function ForecastMetricStrip({
           <Icon name="activity" size={18} />
         </div>
         <div>
-          <span>Predicted incidents</span>
+          <span>{isUnrest ? "Predicted events" : "Predicted incidents"}</span>
           <strong>{isLoading ? "—" : numberFormat.format(totalPredicted)}</strong>
         </div>
-        <small className="metric-context">Across mapped areas</small>
+        <small className="metric-context">
+          Across monitored areas ·{" "}
+          {formatCrimeFamilyLabel(selectedCrimeFamily, isUnrest)}
+        </small>
       </article>
 
       <article className="summary-metric">
@@ -73,7 +88,23 @@ export function ForecastMetricStrip({
         </small>
       </article>
 
-      <article className="summary-metric summary-model">
+      <article
+        className={`summary-metric summary-model ${canOpenHealth ? "is-interactive" : ""}`}
+        onClick={canOpenHealth ? onOpenModelHealth : undefined}
+        onKeyDown={
+          canOpenHealth
+            ? (event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  onOpenModelHealth?.();
+                }
+              }
+            : undefined
+        }
+        role={canOpenHealth ? "button" : undefined}
+        tabIndex={canOpenHealth ? 0 : undefined}
+        title={canOpenHealth ? "Open model health diagnostics" : undefined}
+      >
         <div
           className={`metric-icon ${isDrifted ? "metric-icon-orange" : "metric-icon-green"}`}
         >

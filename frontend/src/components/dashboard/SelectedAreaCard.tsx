@@ -1,23 +1,61 @@
 import type { AreaForecast, CitySummary } from "../../types/api";
 import { Icon } from "../Icon";
-import { formatDelta, numberFormat } from "./dashboardUtils";
+import {
+  formatCrimeFamilyLabel,
+  formatDelta,
+  numberFormat,
+} from "./dashboardUtils";
 
 interface SelectedAreaCardProps {
   selectedForecast: AreaForecast | undefined;
   activeCity: CitySummary | null;
+  maxForecast: number;
 }
 
 export function SelectedAreaCard({
   selectedForecast,
   activeCity,
+  maxForecast,
 }: SelectedAreaCardProps) {
+  const isUnrest = activeCity?.target_scope === "unrest_and_political_violence";
+  const periodWord =
+    activeCity?.time_step === "month" ? "previous month" : "previous week";
+
+  let deltaClass = "delta-neutral";
+  if (selectedForecast?.delta_pct !== null && selectedForecast?.delta_pct !== undefined) {
+    if (selectedForecast.delta_pct > 0) deltaClass = "delta-up";
+    else if (selectedForecast.delta_pct < 0) deltaClass = "delta-down";
+  }
+
+  let lowerPct = 0;
+  let spanPct = 0;
+  if (selectedForecast) {
+    const scaleMax = Math.max(maxForecast, selectedForecast.upper_bound, 1);
+    lowerPct = Math.max(
+      0,
+      Math.min(100, (selectedForecast.lower_bound / scaleMax) * 100),
+    );
+    const upperPct = Math.max(
+      lowerPct,
+      Math.min(100, (selectedForecast.upper_bound / scaleMax) * 100),
+    );
+    spanPct = Math.max(4, upperPct - lowerPct);
+  }
+
+  const prevTooltip =
+    selectedForecast && selectedForecast.previous_period_count !== null
+      ? `Previous period actual: ${numberFormat.format(selectedForecast.previous_period_count)}`
+      : undefined;
+
   return (
     <section className="selected-area-card inspector-card">
       <div className="inspector-card-heading">
         <span className="eyebrow">AREA INSIGHT</span>
-        <span className="selection-indicator">
-          <i /> SELECTED
-        </span>
+        {selectedForecast && (
+          <span className="selection-indicator">
+            <i /> SELECTED
+          </span>
+        )}
       </div>
 
       {selectedForecast ? (
@@ -32,13 +70,13 @@ export function SelectedAreaCard({
               <strong>
                 {numberFormat.format(selectedForecast.predicted_count)}
               </strong>
-              <span>Predicted incidents</span>
+              <span>
+                {isUnrest ? "Predicted events" : "Predicted incidents"}
+              </span>
             </div>
-            <span
-              className={`delta-chip ${selectedForecast.delta_pct !== null && selectedForecast.delta_pct > 0 ? "delta-up" : "delta-down"}`}
-            >
+            <span className={`delta-chip ${deltaClass}`} title={prevTooltip}>
               {formatDelta(selectedForecast.delta_pct)}{" "}
-              <small>vs previous</small>
+              <small>vs {periodWord}</small>
             </span>
           </div>
 
@@ -46,19 +84,19 @@ export function SelectedAreaCard({
             <div className="confidence-label">
               <span>95% prediction interval</span>
               <strong>
-                {selectedForecast.lower_bound.toFixed(0)} —{" "}
-                {selectedForecast.upper_bound.toFixed(0)}
+                {numberFormat.format(selectedForecast.lower_bound)} —{" "}
+                {numberFormat.format(selectedForecast.upper_bound)}
               </strong>
             </div>
             <div className="confidence-track">
-              <i />
+              <i style={{ left: `${lowerPct}%`, width: `${spanPct}%` }} />
             </div>
           </div>
 
           <div className="selected-meta-row">
             <span>Category</span>
             <strong>
-              {selectedForecast.crime_family.replaceAll("_", " ")}
+              {formatCrimeFamilyLabel(selectedForecast.crime_family, isUnrest)}
             </strong>
           </div>
           <div className="selected-meta-row">
