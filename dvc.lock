@@ -66,8 +66,8 @@ stages:
     deps:
     - path: configs/pipeline.yaml
       hash: md5
-      md5: 0536e35037d423f3cb14d858084ac42b
-      size: 1219
+      md5: 1f67640ab0b61fa86d59a5df562f4683
+      size: 1399
     - path: data/processed/chicago.parquet
       hash: md5
       md5: 781a1e9a652074e9a1cd7280b09576d1
@@ -78,23 +78,23 @@ stages:
       size: 7819
     - path: src/crime_forecaster/features/builder.py
       hash: md5
-      md5: 81536dc5301d85ec0da69afc277a1c38
-      size: 7532
+      md5: 5f5056f4d5237f50e90f1a656e07b938
+      size: 7711
     - path: src/crime_forecaster/modeling/train.py
       hash: md5
-      md5: b5a24fcde96095ba9b3de56ca069e417
-      size: 14316
+      md5: 943ffc862bc59102a21e23d0ff90ad19
+      size: 17604
     params:
       params.yaml:
         train.model_name: all
     outs:
     - path: artifacts/models/chicago/metadata.json
       hash: md5
-      md5: 71c1ac11ea9f348c6b061dcf729a4546
-      size: 2275
+      md5: 095db574584dcb9a9bcc9aab8bd9ca3e
+      size: 2345
     - path: artifacts/models/chicago/model.pkl
       hash: md5
-      md5: 7c7e59d90f5c29d2b7e88defea6b576a
+      md5: dd965afd6b9528930c653ce4452489b4
       size: 733246
   ingest_san_francisco:
     cmd: uv run crime-ingest --city san_francisco --start 2021-01-01 --end 
@@ -219,3 +219,71 @@ stages:
       hash: md5
       md5: 3b68776a17bff5c84cc6c27b1676b44b
       size: 7829
+  train_san_francisco:
+    cmd: uv run crime-train --city san_francisco --model all
+    deps:
+    - path: configs/pipeline.yaml
+      hash: md5
+      md5: 1f67640ab0b61fa86d59a5df562f4683
+      size: 1399
+    - path: data/processed/san_francisco.parquet
+      hash: md5
+      md5: da7b50ddc26db09761078f09713668f8
+      size: 87497
+    - path: data/processed/san_francisco_weather.parquet
+      hash: md5
+      md5: 66b286d7aa5b9fd84d7dd40d746ba95f
+      size: 7151
+    - path: src/crime_forecaster/features/builder.py
+      hash: md5
+      md5: 5f5056f4d5237f50e90f1a656e07b938
+      size: 7711
+    - path: src/crime_forecaster/modeling/train.py
+      hash: md5
+      md5: 943ffc862bc59102a21e23d0ff90ad19
+      size: 17604
+    params:
+      params.yaml:
+        train.model_name: all
+    outs:
+    - path: artifacts/models/san_francisco/metadata.json
+      hash: md5
+      md5: 7137a78769cb799eda1f133e797b03c8
+      size: 2350
+    - path: artifacts/models/san_francisco/model.pkl
+      hash: md5
+      md5: d07de0d84b363d2235c8f7009c21f251
+      size: 560702
+  train_toronto:
+    cmd: uv run crime-train --city toronto --model 
+      hist_gradient_boosting_poisson
+    deps:
+    - path: configs/pipeline.yaml
+      hash: md5
+      md5: 1f67640ab0b61fa86d59a5df562f4683
+      size: 1399
+    - path: data/processed/toronto.parquet
+      hash: md5
+      md5: f37b00a7240255a8fde439cd53481044
+      size: 171281
+    - path: data/processed/toronto_weather.parquet
+      hash: md5
+      md5: 3b68776a17bff5c84cc6c27b1676b44b
+      size: 7829
+    - path: src/crime_forecaster/features/builder.py
+      hash: md5
+      md5: 5f5056f4d5237f50e90f1a656e07b938
+      size: 7711
+    - path: src/crime_forecaster/modeling/train.py
+      hash: md5
+      md5: 943ffc862bc59102a21e23d0ff90ad19
+      size: 17604
+    outs:
+    - path: artifacts/models/toronto/metadata.json
+      hash: md5
+      md5: 70687ba49f8d98c752067f13b6d84576
+      size: 2332
+    - path: artifacts/models/toronto/model.pkl
+      hash: md5
+      md5: a9e47ebefa892454c5362b4da6d62530
+      size: 717958

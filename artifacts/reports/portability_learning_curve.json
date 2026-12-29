@@ -1,0 +1,69 @@
+{
+  "city": "san_francisco",
+  "model_name": "hist_gradient_boosting_poisson",
+  "dvc_data_hash": "da7b50ddc26db09761078f09713668f8",
+  "eval_weeks_per_origin": 8,
+  "minimum_weeks_to_beat_baseline": 52,
+  "points": [
+    {
+      "train_weeks": 4,
+      "val_mae": 2.8695488797083297,
+      "val_area_period_mae": 8.752574618095068,
+      "val_poisson_deviance": 2.0398666023625616,
+      "val_top10_hit_rate": 0.8000000000000002,
+      "baseline_mae": 2.5951981707317073,
+      "baseline_area_period_mae": 7.701092479674798,
+      "beats_baseline": false,
+      "origins_won": 0,
+      "n_origins": 6
+    },
+    {
+      "train_weeks": 8,
+      "val_mae": 2.7272500732696874,
+      "val_area_period_mae": 8.332324740789792,
+      "val_poisson_deviance": 1.9029220171329684,
+      "val_top10_hit_rate": 0.8249999999999998,
+      "baseline_mae": 2.5951981707317073,
+      "baseline_area_period_mae": 7.701092479674798,
+      "beats_baseline": false,
+      "origins_won": 0,
+      "n_origins": 6
+    },
+    {
+      "train_weeks": 12,
+      "val_mae": 2.6936399595495337,
+      "val_area_period_mae": 8.246705102627297,
+      "val_poisson_deviance": 1.8587013251194338,
+      "val_top10_hit_rate": 0.8145833333333333,
+      "baseline_mae": 2.5951981707317073,
+      "baseline_area_period_mae": 7.701092479674798,
+      "beats_baseline": false,
+      "origins_won": 1,
+      "n_origins": 6
+    },
+    {
+      "train_weeks": 26,
+      "val_mae": 2.5719639748511525,
+      "val_area_period_mae": 7.8195767816590935,
+      "val_poisson_deviance": 1.7769178877035305,
+      "val_top10_hit_rate": 0.8333333333333334,
+      "baseline_mae": 2.5951981707317073,
+      "baseline_area_period_mae": 7.701092479674798,
+      "beats_baseline": false,
+      "origins_won": 4,
+      "n_origins": 6
+    },
+    {
+      "train_weeks": 52,
+      "val_mae": 2.558259465209865,
+      "val_area_period_mae": 7.636795407705281,
+      "val_poisson_deviance": 1.7326338469667977,
+      "val_top10_hit_rate": 0.8395833333333335,
+      "baseline_mae": 2.5951981707317073,
+      "baseline_area_period_mae": 7.701092479674798,
+      "beats_baseline": true,
+      "origins_won": 4,
+      "n_origins": 6
+    }
+  ]
+}

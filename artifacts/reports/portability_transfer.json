@@ -1,0 +1,61 @@
+{
+  "source": "chicago",
+  "target": "san_francisco",
+  "test_start": "2026-01-05",
+  "test_end": "2026-09-14",
+  "dvc_data_hash": "da7b50ddc26db09761078f09713668f8",
+  "source_dvc_data_hash": "781a1e9a652074e9a1cd7280b09576d1",
+  "n_periods": 37,
+  "transfer": {
+    "mae": 2.578298633444433,
+    "area_period_mae": 7.756388064504735,
+    "poisson_deviance": 1.7315786536467432,
+    "top10_hit_rate": 0.8405405405405405
+  },
+  "local": {
+    "mae": 2.4977399268466476,
+    "area_period_mae": 7.56028341140816,
+    "poisson_deviance": 1.6810240911693282,
+    "top10_hit_rate": 0.8378378378378377
+  },
+  "baselines": {
+    "baseline_last_period": {
+      "mae": 3.1009887936717204,
+      "area_period_mae": 9.292682926829269,
+      "poisson_deviance": 7.143583539653945,
+      "top10_hit_rate": 0.7918918918918918
+    },
+    "baseline_rolling_4_avg": {
+      "mae": 2.602801582069875,
+      "area_period_mae": 7.718358602504944,
+      "poisson_deviance": 2.4584082525897486,
+      "top10_hit_rate": 0.8324324324324324
+    },
+    "baseline_same_period_last_year": {
+      "mae": 3.6370468029004615,
+      "area_period_mae": 11.377059986816084,
+      "poisson_deviance": 7.967014593623657,
+      "top10_hit_rate": 0.7783783783783783
+    }
+  },
+  "mae_gap": 0.08055870659778552,
+  "mae_gap_ci95": [
+    0.04420504494442578,
+    0.11639880650188336
+  ],
+  "mae_gap_pct": 3.2252639969402086,
+  "transfer_bias_pct_by_family": {
+    "drugs": -11.930276584219913,
+    "property": 6.383932128055436,
+    "public_order": -3.1153426999682376,
+    "vehicle": 11.269381746507733,
+    "violent": 8.107394708011162
+  },
+  "local_bias_pct_by_family": {
+    "drugs": -7.471302098835231,
+    "property": 2.409148513401771,
+    "public_order": -3.1407734835983248,
+    "vehicle": 8.752976409038805,
+    "violent": 2.413762891546134
+  }
+}

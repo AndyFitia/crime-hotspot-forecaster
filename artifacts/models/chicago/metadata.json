@@ -1,7 +1,7 @@
 {
   "city": "chicago",
   "model_name": "hist_gradient_boosting_poisson",
-  "trained_at": "2026-12-18T08:05:25.128725+00:00",
+  "trained_at": "2026-12-28T19:28:32.060058+00:00",
   "train_end": "2024-12-31",
   "val_end": "2025-12-31",
   "feature_columns": [
@@ -72,6 +72,10 @@
       "poisson_deviance": 5.259512515646952,
       "top10_hit_rate": 0.8243243243243245
     }
+  },
+  "beats_all_baselines": {
+    "val": true,
+    "test": true
   },
   "dvc_data_hash": "781a1e9a652074e9a1cd7280b09576d1"
 }

@@ -95,3 +95,33 @@ stages:
     metrics:
       - artifacts/models/chicago/metadata.json:
           cache: false
+
+  train_san_francisco:
+    cmd: uv run crime-train --city san_francisco --model ${train.model_name}
+    deps:
+      - data/processed/san_francisco.parquet
+      - data/processed/san_francisco_weather.parquet
+      - src/crime_forecaster/features/builder.py
+      - src/crime_forecaster/modeling/train.py
+      - configs/pipeline.yaml
+    params:
+      - train.model_name
+    outs:
+      - artifacts/models/san_francisco/model.pkl
+    metrics:
+      - artifacts/models/san_francisco/metadata.json:
+          cache: false
+
+  train_toronto:
+    cmd: uv run crime-train --city toronto --model hist_gradient_boosting_poisson
+    deps:
+      - data/processed/toronto.parquet
+      - data/processed/toronto_weather.parquet
+      - src/crime_forecaster/features/builder.py
+      - src/crime_forecaster/modeling/train.py
+      - configs/pipeline.yaml
+    outs:
+      - artifacts/models/toronto/model.pkl
+    metrics:
+      - artifacts/models/toronto/metadata.json:
+          cache: false

@@ -18,9 +18,10 @@ from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
 from sklearn.linear_model import PoissonRegressor
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
 
 from crime_forecaster.core.config import get_city_config, get_settings, load_pipeline_config
+from crime_forecaster.core.contracts import TimeStep
 from crime_forecaster.core.logging import configure_logging
 from crime_forecaster.features.builder import (
     ALL_FEATURE_COLUMNS,
@@ -33,6 +34,20 @@ from crime_forecaster.modeling.metrics import evaluate_predictions
 from crime_forecaster.modeling.split import temporal_train_val_test_split
 
 logger = logging.getLogger(__name__)
+
+SUPPORTED_MODELS: tuple[str, ...] = (
+    "poisson_regression",
+    "random_forest",
+    "hist_gradient_boosting_poisson",
+    "xgboost_poisson",
+    "poisson_log_ridge",
+    "hist_gradient_boosting_regularized",
+)
+
+# Count-valued features, log-transformed to match the log link of `poisson_log_ridge`
+COUNT_FEATURE_COLUMNS: tuple[str, ...] = tuple(
+    c for c in NUMERIC_FEATURE_COLUMNS if c.startswith(("lag_", "rolling_"))
+)
 
 
 def build_model_pipeline(model_name: str, random_seed: int = 42) -> Pipeline:
@@ -84,6 +99,48 @@ def build_model_pipeline(model_name: str, random_seed: int = 42) -> Pipeline:
             max_iter=200,
             random_state=random_seed,
         )
+    elif model_name == "poisson_log_ridge":
+        # Few-parameter GLM for short monthly series: log counts + strong L2 penalty
+        other_numeric = [c for c in NUMERIC_FEATURE_COLUMNS if c not in COUNT_FEATURE_COLUMNS]
+        log_scale = Pipeline(
+            steps=[
+                ("log1p", FunctionTransformer(np.log1p, feature_names_out="one-to-one")),
+                ("scale", StandardScaler()),
+            ]
+        )
+        preprocessor = ColumnTransformer(
+            transformers=[
+                ("log_num", log_scale, list(COUNT_FEATURE_COLUMNS)),
+                ("num", StandardScaler(), other_numeric),
+                (
+                    "cat",
+                    OneHotEncoder(handle_unknown="ignore", sparse_output=False),
+                    list(CATEGORICAL_FEATURE_COLUMNS),
+                ),
+            ]
+        )
+        estimator = PoissonRegressor(alpha=1.0, max_iter=1000)
+    elif model_name == "hist_gradient_boosting_regularized":
+        # Shallow, slow-learning trees for short monthly series
+        preprocessor = ColumnTransformer(
+            transformers=[
+                ("num", "passthrough", list(NUMERIC_FEATURE_COLUMNS)),
+                (
+                    "cat",
+                    OneHotEncoder(handle_unknown="ignore", sparse_output=False),
+                    list(CATEGORICAL_FEATURE_COLUMNS),
+                ),
+            ]
+        )
+        estimator = HistGradientBoostingRegressor(
+            loss="poisson",
+            learning_rate=0.05,
+            max_depth=3,
+            max_iter=100,
+            min_samples_leaf=40,
+            l2_regularization=5.0,
+            random_state=random_seed,
+        )
     elif model_name == "xgboost_poisson":
         try:
             from xgboost import XGBRegressor
@@ -116,6 +173,39 @@ def build_model_pipeline(model_name: str, random_seed: int = 42) -> Pipeline:
         raise ValueError(f"Unsupported model_name='{model_name}'")
 
     return Pipeline(steps=[("preprocessor", preprocessor), ("model", estimator)])
+
+
+def resolve_temporal_cutoffs(
+    featured: pd.DataFrame, pipe_cfg: dict[str, Any] | None = None
+) -> tuple[date, date]:
+    """Return (train_end, val_end), adapting when data does not span the configured dates."""
+    cfg = pipe_cfg or load_pipeline_config()
+    train_end = date.fromisoformat(cfg["temporal_split"]["train_end"])
+    val_end = date.fromisoformat(cfg["temporal_split"]["val_end"])
+    unique_dates = sorted(featured["period_start"].unique())
+    if unique_dates[-1] <= val_end or unique_dates[0] >= train_end:
+        n_dates = len(unique_dates)
+        train_end = unique_dates[int(n_dates * 0.65)]
+        val_end = unique_dates[int(n_dates * 0.85)]
+    return train_end, val_end
+
+
+def beats_all_baselines(
+    model_metrics: dict[str, float], baseline_metrics: dict[str, dict[str, float]]
+) -> bool:
+    """True when cell-level AND area-level MAE are below those of every naive baseline."""
+    return all(
+        model_metrics[metric] < scores[metric]
+        for scores in baseline_metrics.values()
+        for metric in ("mae", "area_period_mae")
+    )
+
+
+def default_candidates(time_step: TimeStep) -> list[str]:
+    """Candidate models for a granularity (monthly series get simpler regularized models)."""
+    modeling_cfg = load_pipeline_config()["modeling"]
+    key = "monthly_candidates" if time_step == TimeStep.MONTH else "candidates"
+    return list(modeling_cfg[key])
 
 
 def compute_data_hash(path: Path) -> str:
@@ -183,17 +273,7 @@ def train_city_model(
         weather_path=weather_path,
     )
 
-    # Choose temporal cutoffs (adapt automatically if dataset spans a shorter fixture range)
-    min_date = min(featured["period_start"])
-    max_date = max(featured["period_start"])
-    train_end = date.fromisoformat(pipe_cfg["temporal_split"]["train_end"])
-    val_end = date.fromisoformat(pipe_cfg["temporal_split"]["val_end"])
-    if max_date <= val_end or min_date >= train_end:
-        unique_dates = sorted(featured["period_start"].unique())
-        n_dates = len(unique_dates)
-        train_end = unique_dates[int(n_dates * 0.65)]
-        val_end = unique_dates[int(n_dates * 0.85)]
-
+    train_end, val_end = resolve_temporal_cutoffs(featured, pipe_cfg)
     splits = temporal_train_val_test_split(featured, train_end=train_end, val_end=val_end)
 
     # 1. Evaluate all baselines on validation AND test (test = the 7.89 benchmark period)
@@ -236,6 +316,9 @@ def train_city_model(
     val_metrics = evaluate_predictions(splits.val, val_preds)
     test_metrics = evaluate_predictions(splits.test, test_preds)
 
+    beats_val = beats_all_baselines(val_metrics, baseline_metrics)
+    beats_test = beats_all_baselines(test_metrics, baseline_test_metrics)
+
     # 3. Export self-contained artifact (Stage 4: model.pkl)
     artifact_dir = output_dir or (settings.artifacts_dir / "models" / city)
     artifact_dir.mkdir(parents=True, exist_ok=True)
@@ -253,6 +336,7 @@ def train_city_model(
         "test_metrics": test_metrics,
         "baseline_val_metrics": baseline_metrics,
         "baseline_test_metrics": baseline_test_metrics,
+        "beats_all_baselines": {"val": beats_val, "test": beats_test},
         "dvc_data_hash": data_hash,
     }
     (artifact_dir / "metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
@@ -271,7 +355,11 @@ def train_city_model(
             **{f"test_{k}": v for k, v in test_metrics.items()},
         },
         model_path=model_path,
-        tags=run_tags,
+        tags={
+            **run_tags,
+            "beats_all_baselines_val": str(beats_val).lower(),
+            "beats_all_baselines_test": str(beats_test).lower(),
+        },
     )
     logger.info(
         "[%s] Trained %s | val_mae=%.3f | test_mae=%.3f | saved=%s",
@@ -293,12 +381,7 @@ def train_city_model_suite(
     weather_path: str | Path | None = None,
 ) -> dict[str, Any]:
     """Train and log every candidate, retain/export the best validation model."""
-    candidate_names = candidates or [
-        "poisson_regression",
-        "random_forest",
-        "hist_gradient_boosting_poisson",
-        "xgboost_poisson",
-    ]
+    candidate_names = candidates or default_candidates(get_city_config(city).time_step)
     settings = get_settings()
     artifact_dir = output_dir or (settings.artifacts_dir / "models" / city)
     results: dict[str, dict[str, Any]] = {}
@@ -344,13 +427,7 @@ def main() -> None:
     parser.add_argument(
         "--model",
         default="all",
-        choices=[
-            "all",
-            "poisson_regression",
-            "random_forest",
-            "hist_gradient_boosting_poisson",
-            "xgboost_poisson",
-        ],
+        choices=["all", *SUPPORTED_MODELS],
     )
     parser.add_argument("--data", default=None, help="Optional input canonical Parquet path")
     args = parser.parse_args()
