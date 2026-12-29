@@ -3,15 +3,19 @@
 from __future__ import annotations
 
 import hashlib
+import sys
 from pathlib import Path
 
 import httpx
+import pytest
 
+from crime_forecaster.core import artifacts as artifacts_mod
 from crime_forecaster.core.artifacts import (
     parse_dvc_lock_artifacts,
     parse_dvc_remote_url,
     sync_dvc_artifacts,
 )
+from crime_forecaster.core.config import Settings
 
 
 def _write_sample_dvc_files(root: Path, files_to_hashes: dict[str, str]) -> None:
@@ -123,3 +127,60 @@ def test_sync_dvc_artifacts_handles_unauthorized_and_checksum_mismatch(tmp_path:
         res_corrupt = sync_dvc_artifacts(project_root=tmp_path, client=corrupt)
     assert res_corrupt == {"data/processed/chicago.parquet": "failed"}
     assert not (tmp_path / "data/processed/chicago.parquet").exists()
+
+
+def test_sync_dvc_artifacts_verifies_local_cache_without_remote_url(tmp_path: Path) -> None:
+    parquet_bytes = b"bundled-parquet"
+    model_bytes = b"bundled-model"
+    parquet_md5 = hashlib.md5(parquet_bytes).hexdigest()
+    model_md5 = hashlib.md5(model_bytes).hexdigest()
+
+    (tmp_path / "data" / "processed").mkdir(parents=True)
+    (tmp_path / "data" / "processed" / "chicago.parquet").write_bytes(parquet_bytes)
+    (tmp_path / "dvc.lock").write_text(
+        "schema: '2.0'\nstages:\n  stage_one:\n    outs:\n"
+        f"    - path: data/processed/chicago.parquet\n      hash: md5\n      md5: {parquet_md5}\n"
+        "    - path: artifacts/models/chicago/model.pkl\n"
+        f"      hash: md5\n      md5: {model_md5}\n",
+        encoding="utf-8",
+    )
+
+    statuses = sync_dvc_artifacts(project_root=tmp_path)
+    assert statuses == {
+        "data/processed/chicago.parquet": "cached",
+        "artifacts/models/chicago/model.pkl": "failed",
+    }
+
+
+def test_artifacts_cli_strict_exit_codes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    parquet_bytes = b"cached-output"
+    parquet_md5 = hashlib.md5(parquet_bytes).hexdigest()
+    configs_dir = tmp_path / "configs"
+    configs_dir.mkdir(parents=True)
+    (tmp_path / "data" / "processed").mkdir(parents=True)
+    (tmp_path / "dvc.lock").write_text(
+        "schema: '2.0'\nstages:\n  stage_one:\n    outs:\n"
+        f"    - path: data/processed/chicago.parquet\n      hash: md5\n      md5: {parquet_md5}\n",
+        encoding="utf-8",
+    )
+
+    custom_settings = Settings(
+        configs_dir=configs_dir,
+        data_dir=tmp_path / "data",
+        artifacts_dir=tmp_path / "artifacts",
+    )
+    monkeypatch.setattr(artifacts_mod, "get_settings", lambda: custom_settings)
+
+    # Missing output with no remote fails strictly
+    monkeypatch.setattr(sys, "argv", ["artifacts", "--strict"])
+    with pytest.raises(SystemExit) as exc_info:
+        artifacts_mod.main()
+    assert exc_info.value.code == 1
+    assert '"failed"' in capsys.readouterr().out
+
+    # Present MD5-verified output passes strictly even without a remote URL
+    (tmp_path / "data" / "processed" / "chicago.parquet").write_bytes(parquet_bytes)
+    artifacts_mod.main()
+    assert '"cached"' in capsys.readouterr().out

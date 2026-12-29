@@ -19,28 +19,46 @@ The runtime container and static SPA are designed to stay portable across cloud 
 | Backend Runtime | **Azure Container Apps** (`0.5 vCPU / 1.0 GiB`, `min-replicas 0`) | Render Docker Web Service (`render.yaml`) |
 | Frontend Hosting | **Azure Static Web Apps** (Free tier, global CDN) | Vercel static SPA (`frontend/vercel.json`) |
 | SPA Config & Headers | `frontend/public/staticwebapp.config.json` | `frontend/vercel.json` |
-| Artifact Sync | Startup sync from `dvc.lock` + ACA Secrets | Startup sync from `dvc.lock` + Render env vars |
+| Artifact Sync | Toggleable: image-bundled (`BUNDLE_DVC_OUTPUTS=true`) or runtime sync from `dvc.lock` | Startup sync from `dvc.lock` + Render env vars |
 | Auth for CD | Passwordless Entra ID OIDC Federated Credential | `RENDER_DEPLOY_HOOK_URL` webhook secret |
 
 ---
 
-## 2. Reproducible DVC Model Delivery (`dvc.lock` -> Runtime Sync)
+## 2. Reproducible DVC Output Delivery (`dvc.lock` -> Runtime Sync or Image Bundle)
 
-Processed datasets (`data/processed/*.parquet`) and trained models (`artifacts/models/<city>/model.pkl`) are versioned in DagsHub via DVC rather than committed to Git or baked into static Docker layers.
+Processed datasets (`data/processed/*.parquet`) and trained models (`artifacts/models/<city>/model.pkl`) are versioned in DagsHub via DVC rather than committed to Git. `.dockerignore` keeps local workspace binaries out of ad-hoc Docker builds.
 
-When `AUTO_FETCH_ARTIFACTS=true`, the FastAPI `lifespan` hook runs `sync_dvc_artifacts()`:
-1. Reads `.dvc/config` (`url = https://dagshub.com/<dagshub-username>/crime-hotspot-forecaster.dvc`) unless overridden by `DVC_REMOTE_URL`.
-2. Parses `dvc.lock` and selects runtime outputs (`data/processed/*.parquet` and `artifacts/models/**/*.pkl`).
-3. Compares local MD5 hashes against `dvc.lock` (skipping files already matching on disk).
-4. Downloads missing/updated artifacts from `<remote>/files/md5/<prefix>/<rest>` using HTTP Basic Auth (`DVC_USERNAME` / `DVC_PASSWORD`, or falling back to `MLFLOW_TRACKING_USERNAME` / `MLFLOW_TRACKING_PASSWORD`).
-5. Verifies the downloaded payload MD5 digest and writes each file atomically via a temporary file.
+The same image supports two interchangeable delivery modes with zero Python code changes:
 
-If the DVC remote is unreachable or credentials are omitted (for example in local development or offline CI Docker smoke tests), startup logs a warning and falls back gracefully to synthetic baseline data (`is_demo_fallback: true`) instead of crashing.
+| Mode | Toggle | How Outputs Arrive | Best For |
+| :--- | :--- | :--- | :--- |
+| **Runtime Sync (Default)** | `BUNDLE_DVC_OUTPUTS=false` | Downloaded from DagsHub at container startup when missing | Local builds, PR smoke tests, hosts without build-time secrets |
+| **Image-Bundled** | `BUNDLE_DVC_OUTPUTS=true` | Fetched and MD5-verified during `docker build` via BuildKit secrets | Fast cold starts on scale-to-zero hosts and zero runtime dependency on DagsHub |
+
+In both modes, when `AUTO_FETCH_ARTIFACTS=true`, the FastAPI `lifespan` hook runs `sync_dvc_artifacts()`:
+1. Reads `dvc.lock` and selects runtime outputs (`data/processed/*.parquet` and `artifacts/models/**/*.pkl`).
+2. Compares local MD5 hashes against `dvc.lock` **first** — when outputs were bundled into the image, every file returns `"cached"` in milliseconds with zero network calls (even if no remote URL is configured).
+3. For any missing or outdated file, resolves `.dvc/config` (`url = https://dagshub.com/<dagshub-username>/crime-hotspot-forecaster.dvc`, unless overridden by `DVC_REMOTE_URL`) and downloads `<remote>/files/md5/<prefix>/<rest>` using HTTP Basic Auth (`DVC_USERNAME` / `DVC_PASSWORD`, or falling back to `MLFLOW_TRACKING_USERNAME` / `MLFLOW_TRACKING_PASSWORD`).
+4. Verifies the downloaded payload MD5 digest and writes each file atomically via a temporary file.
+
+When `BUNDLE_DVC_OUTPUTS=true`, the `Dockerfile` mounts `dvc_username` and `dvc_password` as ephemeral Docker BuildKit secrets (`/run/secrets/...`) and executes `python -m crime_forecaster.core.artifacts --strict`. BuildKit secrets are never written to image layers or visible in `docker history`. The `--strict` flag exits with code `1` if any `dvc.lock` runtime output cannot be verified or downloaded.
+
+If runtime sync fails (for example in offline local development or PR Docker smoke tests where `BUNDLE_DVC_OUTPUTS=false`), startup logs a warning and falls back gracefully to synthetic baseline data (`is_demo_fallback: true`) instead of crashing.
 
 Test artifact sync manually:
 
 ```bash
 AUTO_FETCH_ARTIFACTS=true uv run python -m crime_forecaster.core.artifacts
+```
+
+Build an image with bundled DVC outputs locally (optional):
+
+```bash
+DOCKER_BUILDKIT=1 docker build \
+  --build-arg BUNDLE_DVC_OUTPUTS=true \
+  --secret id=dvc_username,env=DVC_USERNAME \
+  --secret id=dvc_password,env=DVC_PASSWORD \
+  -t crime-hotspot-api:bundled .
 ```
 
 ---
@@ -255,6 +273,8 @@ Configure these values under **GitHub -> Settings -> Secrets and variables -> Ac
 | `AZURE_TENANT_ID` | `$TENANT_ID` from `az account show` |
 | `AZURE_SUBSCRIPTION_ID` | `$SUBSCRIPTION_ID` from `az account show` |
 | `AZURE_STATIC_WEB_APPS_API_TOKEN` | Deployment key from `az staticwebapp secrets list` |
+| `DVC_USERNAME` | *(Optional)* DagsHub username mounted as a BuildKit secret when `BUNDLE_DVC_OUTPUTS=true` |
+| `DVC_PASSWORD` | *(Optional)* DagsHub access token mounted as a BuildKit secret when `BUNDLE_DVC_OUTPUTS=true` |
 | `RENDER_DEPLOY_HOOK_URL` | *(Optional)* Keep only if triggering the Render fallback on `main` pushes |
 
 **Repository variables:**
@@ -264,6 +284,7 @@ Configure these values under **GitHub -> Settings -> Secrets and variables -> Ac
 | `AZURE_RESOURCE_GROUP` | `rg-crime-hotspot-forecaster` |
 | `AZURE_ACR_NAME` | `<acr-name>` |
 | `AZURE_ACA_NAME` | `ca-crime-hotspot-api` |
+| `BUNDLE_DVC_OUTPUTS` | `true` to bundle verified `dvc.lock` Parquet/model outputs at build time; `false` (or unset) for runtime sync |
 | `VITE_API_BASE_URL` | `https://<api-domain>` (or default `https://${ACA_FQDN}`) |
 | `APP_PUBLIC_URL` | `https://<app-domain>` (clickable URL for the `production` GitHub Deployment environment on `deploy-azure-frontend`) |
 

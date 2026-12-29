@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # Lean multi-stage production Dockerfile for FastAPI serving
 FROM python:3.12-slim AS builder
 
@@ -21,8 +22,6 @@ COPY configs ./configs
 COPY .dvc/config ./.dvc/config
 COPY dvc.lock ./dvc.lock
 COPY artifacts/models ./artifacts/models
-RUN mkdir -p /app/artifacts/models /app/data/processed /app/data/predictions \
-    && chown -R appuser:appuser /app
 
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
@@ -31,6 +30,24 @@ ENV PATH="/app/.venv/bin:$PATH" \
     DATA_DIR=/app/data \
     ARTIFACTS_DIR=/app/artifacts \
     PORT=8000
+
+ARG BUNDLE_DVC_OUTPUTS=false
+RUN --mount=type=secret,id=dvc_username,required=false \
+    --mount=type=secret,id=dvc_password,required=false \
+    set -eu; \
+    mkdir -p /app/artifacts/models /app/data/processed /app/data/predictions; \
+    if [ "$BUNDLE_DVC_OUTPUTS" = "true" ]; then \
+        if [ -s /run/secrets/dvc_username ]; then \
+            DVC_USERNAME="$(tr -d '\r\n' < /run/secrets/dvc_username)"; \
+            export DVC_USERNAME; \
+        fi; \
+        if [ -s /run/secrets/dvc_password ]; then \
+            DVC_PASSWORD="$(tr -d '\r\n' < /run/secrets/dvc_password)"; \
+            export DVC_PASSWORD; \
+        fi; \
+        python -m crime_forecaster.core.artifacts --strict; \
+    fi; \
+    chown -R appuser:appuser /app/artifacts /app/data
 
 USER appuser
 EXPOSE 8000

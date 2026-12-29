@@ -8,6 +8,7 @@ import hashlib
 import json
 import logging
 import re
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -155,9 +156,6 @@ def sync_dvc_artifacts(
     resolved_remote = (
         remote_url.strip().rstrip("/") if remote_url and remote_url.strip() else None
     ) or parse_dvc_remote_url(project_root / ".dvc" / "config")
-    if not resolved_remote:
-        logger.warning("No DVC remote URL configured; skipping runtime artifact sync.")
-        return {}
 
     auth = (username, password) if (username and password) else None
     statuses: dict[str, str] = {}
@@ -168,6 +166,14 @@ def sync_dvc_artifacts(
             target = project_root / artifact.rel_path
             if target.is_file() and _file_md5(target) == artifact.md5:
                 statuses[artifact.rel_path] = "cached"
+                continue
+
+            if not resolved_remote:
+                logger.warning(
+                    "No DVC remote URL configured; cannot fetch missing artifact %s.",
+                    artifact.rel_path,
+                )
+                statuses[artifact.rel_path] = "failed"
                 continue
 
             if client is None and owned_client is None:
@@ -193,9 +199,15 @@ def sync_dvc_artifacts(
 def main() -> None:
     parser = argparse.ArgumentParser(description="Sync DVC runtime artifacts from dvc.lock.")
     parser.add_argument("--remote-url", default=None, help="Optional DVC remote override")
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="Exit with status 1 if any DVC runtime output fails to resolve.",
+    )
     args = parser.parse_args()
 
     settings = get_settings()
+    expected_artifacts = parse_dvc_lock_artifacts(settings.project_root / "dvc.lock")
     result = sync_dvc_artifacts(
         project_root=settings.project_root,
         remote_url=args.remote_url or settings.dvc_remote_url,
@@ -203,6 +215,14 @@ def main() -> None:
         password=settings.effective_dvc_password,
     )
     print(json.dumps(result, indent=2))
+    if args.strict:
+        unresolved = [
+            artifact.rel_path
+            for artifact in expected_artifacts
+            if result.get(artifact.rel_path) not in {"cached", "downloaded"}
+        ]
+        if unresolved or any(status == "failed" for status in result.values()):
+            sys.exit(1)
 
 
 if __name__ == "__main__":
