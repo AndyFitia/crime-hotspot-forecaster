@@ -6,13 +6,58 @@ import argparse
 import json
 import logging
 from collections.abc import Sequence
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
 from scipy.stats import ks_2samp
 
+from crime_forecaster.core.contracts import TimeStep
+
 logger = logging.getLogger(__name__)
+
+CALENDAR_CLOCK_FEATURES: frozenset[str] = frozenset(
+    {"month", "period_sin", "period_cos", "has_public_holiday"}
+)
+CITY_LEVEL_WEATHER_FEATURES: frozenset[str] = frozenset({"temp_mean_c", "precip_sum_mm"})
+
+
+def select_yoy_monitoring_windows(
+    featured: pd.DataFrame,
+    *,
+    time_step: TimeStep,
+    window_periods: int | None = None,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Select season-matched year-over-year reference and current windows.
+
+    Falls back to a 75%/25% chronological split when fewer than 4 reference periods
+    are available in the year-ago window.
+    """
+    win = window_periods or (12 if time_step == TimeStep.WEEK else 6)
+    period_dates = pd.to_datetime(featured["period_start"]).dt.date
+    periods = sorted(period_dates.unique())
+    if not periods:
+        return featured.iloc[0:0].copy(), featured.iloc[0:0].copy()
+
+    cur_periods = periods[-win:]
+    cur_start, cur_end = cur_periods[0], cur_periods[-1]
+    if time_step == TimeStep.WEEK:
+        ref_start = cur_start - timedelta(days=364)
+        ref_end = cur_end - timedelta(days=364)
+    elif time_step == TimeStep.MONTH:
+        ref_start = date(cur_start.year - 1, cur_start.month, 1)
+        ref_end = date(cur_end.year - 1, cur_end.month, 1)
+    else:
+        raise ValueError(f"Unsupported time_step: {time_step}")
+
+    cur_df = featured.loc[(period_dates >= cur_start) & (period_dates <= cur_end)]
+    ref_df = featured.loc[(period_dates >= ref_start) & (period_dates <= ref_end)]
+    if ref_end >= cur_start or period_dates.loc[ref_df.index].nunique() < 4 or cur_df.empty:
+        cutoff = periods[int(len(periods) * 0.75)]
+        ref_df = featured.loc[period_dates <= cutoff]
+        cur_df = featured.loc[period_dates > cutoff]
+    return ref_df, cur_df
 
 
 def compute_feature_drift_share(
@@ -21,6 +66,9 @@ def compute_feature_drift_share(
     feature_columns: Sequence[str],
     p_value_threshold: float = 0.05,
     html_report_path: Path | None = None,
+    *,
+    min_ks_stat: float = 0.0,
+    deduplicate_by_period_columns: Sequence[str] = (),
 ) -> tuple[float, dict[str, float]]:
     """Compare reference vs current feature distributions and return (drift_share, p_values).
 
@@ -33,16 +81,29 @@ def compute_feature_drift_share(
     if not valid_cols or reference_df.empty or current_df.empty:
         return 0.0, {}
 
+    dedup_set = set(deduplicate_by_period_columns)
+    can_dedup = "period_start" in reference_df.columns and "period_start" in current_df.columns
+
     p_values: dict[str, float] = {}
     drifted_count = 0
     for col in valid_cols:
-        ref_vals = reference_df[col].dropna().to_numpy(dtype=float)
-        cur_vals = current_df[col].dropna().to_numpy(dtype=float)
+        if can_dedup and col in dedup_set:
+            ref_series = reference_df[["period_start", col]].drop_duplicates(
+                subset=["period_start"]
+            )[col]
+            cur_series = current_df[["period_start", col]].drop_duplicates(subset=["period_start"])[
+                col
+            ]
+        else:
+            ref_series = reference_df[col]
+            cur_series = current_df[col]
+        ref_vals = ref_series.dropna().to_numpy(dtype=float)
+        cur_vals = cur_series.dropna().to_numpy(dtype=float)
         if ref_vals.size < 2 or cur_vals.size < 2:
             continue
-        _, p_val = ks_2samp(ref_vals, cur_vals)
+        ks_stat, p_val = ks_2samp(ref_vals, cur_vals)
         p_values[col] = round(float(p_val), 6)
-        if p_val < p_value_threshold:
+        if p_val < p_value_threshold and float(ks_stat) >= min_ks_stat:
             drifted_count += 1
 
     drift_share = drifted_count / len(p_values) if p_values else 0.0
@@ -99,6 +160,9 @@ def evaluate_city_drift(
     weather_path: Path | None = None,
     live_mae: float | None = None,
     reference_mae: float | None = None,
+    feature_columns: Sequence[str] | None = None,
+    min_ks_stat: float = 0.0,
+    deduplicate_by_period_columns: Sequence[str] = (),
 ) -> dict[str, Any]:
     """Evaluate feature drift between two date windows and apply the retrain policy."""
     from crime_forecaster.features.builder import NUMERIC_FEATURE_COLUMNS, build_features
@@ -131,13 +195,22 @@ def evaluate_city_drift(
     if reference_df.empty or current_df.empty:
         raise ValueError("Date ranges must each include at least one featured observation")
 
-    feature_columns = (*NUMERIC_FEATURE_COLUMNS, "incident_count")
+    resolved_cols: Sequence[str] = (
+        feature_columns
+        if feature_columns is not None
+        else (*NUMERIC_FEATURE_COLUMNS, "incident_count")
+    )
+    extra_kwargs: dict[str, Any] = {}
+    if min_ks_stat > 0.0 or bool(deduplicate_by_period_columns):
+        extra_kwargs["min_ks_stat"] = min_ks_stat
+        extra_kwargs["deduplicate_by_period_columns"] = deduplicate_by_period_columns
     drift_share, p_values = compute_feature_drift_share(
         reference_df,
         current_df,
-        feature_columns,
+        resolved_cols,
         p_value_threshold=float(monitoring_config.get("p_value_threshold", 0.05)),
         html_report_path=report_path,
+        **extra_kwargs,
     )
     status = evaluate_retrain_policy(
         city=city,

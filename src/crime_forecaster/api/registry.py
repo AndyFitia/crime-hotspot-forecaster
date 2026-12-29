@@ -33,7 +33,12 @@ from crime_forecaster.features.builder import (
     complete_panel_grid,
 )
 from crime_forecaster.modeling.train import build_model_pipeline
-from crime_forecaster.monitoring.drift import compute_feature_drift_share
+from crime_forecaster.monitoring.drift import (
+    CALENDAR_CLOCK_FEATURES,
+    CITY_LEVEL_WEATHER_FEATURES,
+    compute_feature_drift_share,
+    select_yoy_monitoring_windows,
+)
 from crime_forecaster.monitoring.store import PredictionStore
 from crime_forecaster.monitoring.trigger import evaluate_retrain_policy
 from crime_forecaster.xai.audit import audit_explanation
@@ -599,25 +604,35 @@ class ForecastService:
         return result
 
     def monitoring_summary(self, city: str) -> dict[str, Any]:
-        """Evaluate feature drift (recent tail vs reference window) and retrain trigger."""
+        """Evaluate season-matched YoY feature drift and retrain trigger state."""
         bundle = self.get_bundle(city)
+        mon_cfg = self.pipe_cfg["monitoring"]
         hist = bundle.featured_history
-        periods = sorted(hist["period_start"].unique())
-        cutoff = periods[int(len(periods) * 0.75)]
-        ref_df = hist[hist["period_start"] <= cutoff]
-        cur_df = hist[hist["period_start"] > cutoff]
+        win = int(
+            mon_cfg.get("yoy_window_weeks", 12)
+            if bundle.config.time_step == TimeStep.WEEK
+            else mon_cfg.get("yoy_window_months", 6)
+        )
+        ref_df, cur_df = select_yoy_monitoring_windows(
+            hist,
+            time_step=bundle.config.time_step,
+            window_periods=win,
+        )
+        monitored_cols = [c for c in NUMERIC_FEATURE_COLUMNS if c not in CALENDAR_CLOCK_FEATURES]
 
         drift_share, p_values = compute_feature_drift_share(
             reference_df=ref_df,
             current_df=cur_df,
-            feature_columns=NUMERIC_FEATURE_COLUMNS,
+            feature_columns=monitored_cols,
+            p_value_threshold=float(mon_cfg.get("p_value_threshold", 0.05)),
+            min_ks_stat=float(mon_cfg.get("min_ks_stat_threshold", 0.08)),
+            deduplicate_by_period_columns=tuple(CITY_LEVEL_WEATHER_FEATURES),
         )
         cur_preds = np.clip(bundle.model.predict(cur_df[list(ALL_FEATURE_COLUMNS)]), 0.0, None)
         live_mae = float(
             np.mean(np.abs(cur_df["incident_count"].to_numpy(dtype=float) - cur_preds))
         )
 
-        mon_cfg = self.pipe_cfg["monitoring"]
         status = evaluate_retrain_policy(
             city=city,
             drifted_feature_share=drift_share,

@@ -8,7 +8,7 @@ import json
 import logging
 from datetime import UTC, date, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import joblib
 import numpy as np
@@ -175,14 +175,26 @@ def build_model_pipeline(model_name: str, random_seed: int = 42) -> Pipeline:
     return Pipeline(steps=[("preprocessor", preprocessor), ("model", estimator)])
 
 
+SplitMode = Literal["fixed", "rolling"]
+
+
 def resolve_temporal_cutoffs(
-    featured: pd.DataFrame, pipe_cfg: dict[str, Any] | None = None
+    featured: pd.DataFrame,
+    pipe_cfg: dict[str, Any] | None = None,
+    *,
+    split_mode: SplitMode = "fixed",
 ) -> tuple[date, date]:
-    """Return (train_end, val_end), adapting when data does not span the configured dates."""
+    """Return (train_end, val_end) using fixed config dates or a rolling percentage split."""
+    unique_dates = sorted(featured["period_start"].unique())
+    if split_mode == "rolling":
+        n_dates = len(unique_dates)
+        train_idx = max(0, min(n_dates - 3, int(n_dates * 0.75)))
+        val_idx = max(train_idx + 1, min(n_dates - 2, int(n_dates * 0.90)))
+        return unique_dates[train_idx], unique_dates[val_idx]
+
     cfg = pipe_cfg or load_pipeline_config()
     train_end = date.fromisoformat(cfg["temporal_split"]["train_end"])
     val_end = date.fromisoformat(cfg["temporal_split"]["val_end"])
-    unique_dates = sorted(featured["period_start"].unique())
     if unique_dates[-1] <= val_end or unique_dates[0] >= train_end:
         n_dates = len(unique_dates)
         train_end = unique_dates[int(n_dates * 0.65)]
@@ -256,6 +268,7 @@ def train_city_model(
     output_dir: Path | None = None,
     data_hash: str | None = None,
     weather_path: str | Path | None = None,
+    split_mode: SplitMode = "fixed",
 ) -> dict[str, Any]:
     """End-to-end training & evaluation for a single city; exports model.pkl + metadata.json.
 
@@ -273,7 +286,7 @@ def train_city_model(
         weather_path=weather_path,
     )
 
-    train_end, val_end = resolve_temporal_cutoffs(featured, pipe_cfg)
+    train_end, val_end = resolve_temporal_cutoffs(featured, pipe_cfg, split_mode=split_mode)
     splits = temporal_train_val_test_split(featured, train_end=train_end, val_end=val_end)
 
     # 1. Evaluate all baselines on validation AND test (test = the 7.89 benchmark period)
@@ -295,6 +308,7 @@ def train_city_model(
             params={
                 "model_name": b_name,
                 "is_baseline": True,
+                "split_mode": split_mode,
                 "train_end": train_end.isoformat(),
                 "val_end": val_end.isoformat(),
             },
@@ -329,6 +343,7 @@ def train_city_model(
         "city": city,
         "model_name": model_name,
         "trained_at": datetime.now(UTC).isoformat(),
+        "split_mode": split_mode,
         "train_end": train_end.isoformat(),
         "val_end": val_end.isoformat(),
         "feature_columns": list(ALL_FEATURE_COLUMNS),
@@ -347,6 +362,7 @@ def train_city_model(
         params={
             "model_name": model_name,
             "is_baseline": False,
+            "split_mode": split_mode,
             "train_end": train_end.isoformat(),
             "val_end": val_end.isoformat(),
         },
@@ -379,6 +395,7 @@ def train_city_model_suite(
     output_dir: Path | None = None,
     data_hash: str | None = None,
     weather_path: str | Path | None = None,
+    split_mode: SplitMode = "fixed",
 ) -> dict[str, Any]:
     """Train and log every candidate, retain/export the best validation model."""
     candidate_names = candidates or default_candidates(get_city_config(city).time_step)
@@ -395,6 +412,7 @@ def train_city_model_suite(
                 output_dir=artifact_dir,
                 data_hash=data_hash,
                 weather_path=weather_path,
+                split_mode=split_mode,
             )
         except ImportError:
             logger.warning(
@@ -418,6 +436,7 @@ def train_city_model_suite(
         output_dir=artifact_dir,
         data_hash=data_hash,
         weather_path=weather_path,
+        split_mode=split_mode,
     )
 
 
@@ -428,6 +447,12 @@ def main() -> None:
         "--model",
         default="all",
         choices=["all", *SUPPORTED_MODELS],
+    )
+    parser.add_argument(
+        "--split-mode",
+        default="fixed",
+        choices=["fixed", "rolling"],
+        help="Temporal split strategy: fixed config cutoffs or rolling percentages",
     )
     parser.add_argument("--data", default=None, help="Optional input canonical Parquet path")
     args = parser.parse_args()
@@ -449,6 +474,7 @@ def main() -> None:
             canonical_df=df,
             data_hash=data_hash,
             weather_path=weather_path,
+            split_mode=args.split_mode,
         )
     else:
         train_city_model(
@@ -457,6 +483,7 @@ def main() -> None:
             model_name=args.model,
             data_hash=data_hash,
             weather_path=weather_path,
+            split_mode=args.split_mode,
         )
 
 

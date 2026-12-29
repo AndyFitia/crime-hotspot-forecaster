@@ -74,10 +74,12 @@ sequenceDiagram
     D->>M: Score previous week's logged forecasts against actuals
     M->>M: Compute Evidently drift share and live MAE ratio
     alt MAE ratio >= 1.15 OR Drift share >= 0.30
-        M->>T: Retrain on updated DVC snapshot
+        M->>T: Retrain on updated DVC snapshot (--split-mode rolling)
         T->>T: Check baseline comparison and XAI Trust Score
-        T->>R: Promote model.pkl -> rebuild Docker -> deploy Render
-    else Healthy
-        M->>GH: Record healthy report (no retrain needed)
+        T->>R: Promote model.pkl -> rebuild Docker -> deploy ACA
+    else Healthy (new data available)
+        M->>GH: Open data-refresh PR (dvc.lock only, model.pkl unchanged)
     end
 ```
+
+Online monitoring (`/api/v1/monitoring/{city}`) and the weekly MLOps loop compare season-matched year-over-year windows (`yoy_window_weeks: 12` / `yoy_window_months: 6`), exclude pure calendar-clock features (`month`, `period_sin`, `period_cos`, `has_public_holiday`), deduplicate city-level weather columns (`temp_mean_c`, `precip_sum_mm`) by `period_start` to avoid pseudo-replication across areas, and enforce a minimum KS effect-size floor (`min_ks_stat_threshold: 0.08`). Automated weekly retrains pass `--split-mode rolling` so models incorporate newly matured data while manual/benchmark runs retain fixed cutoffs from `configs/pipeline.yaml`.
