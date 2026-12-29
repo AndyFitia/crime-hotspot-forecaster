@@ -236,3 +236,46 @@ def test_forecast_service_loads_weather_features_when_present(
     assert bundle.is_demo_fallback is False
     assert (bundle.featured_history["temp_mean_c"] == 18.5).all()
     assert (bundle.featured_history["precip_sum_mm"] == 6.25).all()
+
+
+def test_forecast_service_falls_back_when_model_load_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from crime_forecaster.api import registry as registry_mod
+    from crime_forecaster.core.config import Settings, get_settings
+    from crime_forecaster.data.cli import generate_synthetic_city_dataset
+
+    data_dir = tmp_path / "data"
+    artifacts_dir = tmp_path / "artifacts"
+    processed_dir = data_dir / "processed"
+    model_dir = artifacts_dir / "models" / "chicago"
+    processed_dir.mkdir(parents=True)
+    model_dir.mkdir(parents=True)
+
+    canonical_df = generate_synthetic_city_dataset(city="chicago", n_areas=4, n_weeks=65, seed=9)
+    canonical_df.to_parquet(processed_dir / "chicago.parquet", index=False)
+    (model_dir / "model.pkl").write_bytes(b"not-a-valid-pickle")
+
+    base_settings = get_settings()
+    custom_settings = Settings(
+        data_dir=data_dir,
+        artifacts_dir=artifacts_dir,
+        configs_dir=base_settings.configs_dir,
+    )
+    monkeypatch.setattr(registry_mod, "get_settings", lambda: custom_settings)
+
+    # Case 1: corrupt/unreadable pickle falls back cleanly
+    corrupt_service = registry_mod.ForecastService()
+    corrupt_bundle = corrupt_service.get_bundle("chicago")
+    assert corrupt_bundle.is_demo_fallback is True
+    assert corrupt_bundle.model_name == "poisson_regression_demo_skeleton"
+
+    # Case 2: missing optional dependency during joblib.load falls back cleanly
+    def _missing_dep(_path: Path) -> object:
+        raise ModuleNotFoundError("No module named 'xgboost'")
+
+    monkeypatch.setattr(registry_mod.joblib, "load", _missing_dep)
+    missing_dep_service = registry_mod.ForecastService()
+    missing_dep_bundle = missing_dep_service.get_bundle("chicago")
+    assert missing_dep_bundle.is_demo_fallback is True
+    assert missing_dep_bundle.model_name == "poisson_regression_demo_skeleton"

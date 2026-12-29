@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import pickle
 from collections import OrderedDict
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -97,29 +98,50 @@ class ForecastService:
         weather_candidate = self.settings.data_dir / "processed" / f"{city}_weather.parquet"
         weather_path = weather_candidate if weather_candidate.exists() else None
 
+        bundle_loaded = False
         if model_path.exists() and data_path.exists():
-            model = joblib.load(model_path)
-            canonical_df = pd.read_parquet(data_path)
-            featured = build_features(
-                canonical_df,
-                country_code=cfg.country_code,
-                weather_path=weather_path,
-            )
-            meta: dict[str, Any] = (
-                json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
-            )
-            model_name = str(meta.get("model_name", "saved_model"))
-            reference_mae = float(
-                meta.get("val_metrics", {}).get("mae", cfg.benchmark_baseline_mae or 7.89)
-            )
-            is_demo = False
+            try:
+                model = joblib.load(model_path)
+                canonical_df = pd.read_parquet(data_path)
+                featured = build_features(
+                    canonical_df,
+                    country_code=cfg.country_code,
+                    weather_path=weather_path,
+                )
+                meta: dict[str, Any] = (
+                    json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
+                )
+                model_name = str(meta.get("model_name", "saved_model"))
+                reference_mae = float(
+                    meta.get("val_metrics", {}).get("mae", cfg.benchmark_baseline_mae or 7.89)
+                )
+                is_demo = False
+                bundle_loaded = True
+            except (
+                ImportError,
+                OSError,
+                EOFError,
+                ValueError,
+                AttributeError,
+                KeyError,
+                pickle.UnpicklingError,
+            ) as exc:
+                logger.warning(
+                    "[%s] Failed to load trained artifact at %s (%s); "
+                    "falling back to synthetic model.",
+                    city,
+                    model_path,
+                    exc,
+                )
         else:
-            # Fall back to a lightweight synthetic baseline model if no trained artifact exists yet
             logger.warning(
                 "[%s] No trained model.pkl found at %s; using synthetic fallback model.",
                 city,
                 model_path,
             )
+
+        if not bundle_loaded:
+            # Fall back to a lightweight synthetic baseline model if no trained artifact is usable
             canonical_df = generate_synthetic_city_dataset(city=city, n_areas=15, n_weeks=70)
             featured = build_features(canonical_df, country_code=cfg.country_code)
             model = build_model_pipeline("poisson_regression", random_seed=42)

@@ -55,6 +55,7 @@ crime-portability = "crime_forecaster.modeling.experiments:main"
 crime-xai-benchmark = "crime_forecaster.xai.benchmark:main"
 crime-drift = "crime_forecaster.monitoring.drift:main"
 crime-drift-studies = "crime_forecaster.monitoring.case_studies:main"
+crime-weekly-loop = "crime_forecaster.monitoring.weekly_loop:main"
 
 [build-system]
 requires = ["hatchling>=1.25.0"]
