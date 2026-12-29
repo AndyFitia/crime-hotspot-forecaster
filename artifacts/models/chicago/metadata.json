@@ -1,7 +1,7 @@
 {
   "city": "chicago",
   "model_name": "hist_gradient_boosting_poisson",
-  "trained_at": "2026-12-28T19:28:32.060058+00:00",
+  "trained_at": "2026-12-29T09:55:08.922908+00:00",
   "train_end": "2024-12-31",
   "val_end": "2025-12-31",
   "feature_columns": [
@@ -22,16 +22,16 @@
     "crime_family"
   ],
   "val_metrics": {
-    "mae": 2.7499330599089395,
-    "area_period_mae": 7.490648283394893,
-    "poisson_deviance": 1.3614131504480065,
-    "top10_hit_rate": 0.8865384615384614
+    "mae": 2.7494406156232203,
+    "area_period_mae": 7.488152113194014,
+    "poisson_deviance": 1.3617527899677513,
+    "top10_hit_rate": 0.8826923076923076
   },
   "test_metrics": {
-    "mae": 2.728910238404729,
-    "area_period_mae": 7.492558937376262,
-    "poisson_deviance": 1.372227909071534,
-    "top10_hit_rate": 0.8837837837837836
+    "mae": 2.7079496352180588,
+    "area_period_mae": 7.489181732759524,
+    "poisson_deviance": 1.365186929093343,
+    "top10_hit_rate": 0.8859999999999999
   },
   "baseline_val_metrics": {
     "baseline_last_period": {
@@ -55,27 +55,27 @@
   },
   "baseline_test_metrics": {
     "baseline_last_period": {
-      "mae": 3.4993330993330996,
-      "area_period_mae": 9.464373464373464,
-      "poisson_deviance": 4.805585814047399,
-      "top10_hit_rate": 0.854054054054054
+      "mae": 3.4745454545454546,
+      "area_period_mae": 9.427792207792209,
+      "poisson_deviance": 4.821709900805634,
+      "top10_hit_rate": 0.8559999999999998
     },
     "baseline_rolling_4_avg": {
-      "mae": 2.857985257985258,
-      "area_period_mae": 7.9313794313794315,
-      "poisson_deviance": 1.8146980029567583,
-      "top10_hit_rate": 0.8864864864864864
+      "mae": 2.8456103896103895,
+      "area_period_mae": 7.938441558441559,
+      "poisson_deviance": 1.8021572272994362,
+      "top10_hit_rate": 0.8859999999999999
     },
     "baseline_same_period_last_year": {
-      "mae": 3.7728325728325727,
-      "area_period_mae": 10.465426465426466,
-      "poisson_deviance": 5.259512515646952,
-      "top10_hit_rate": 0.8243243243243245
+      "mae": 3.74774025974026,
+      "area_period_mae": 10.376103896103896,
+      "poisson_deviance": 5.222997098696187,
+      "top10_hit_rate": 0.826
     }
   },
   "beats_all_baselines": {
     "val": true,
     "test": true
   },
-  "dvc_data_hash": "781a1e9a652074e9a1cd7280b09576d1"
+  "dvc_data_hash": "fff42b84daaf0749fc4349cd18c653ce"
 }
