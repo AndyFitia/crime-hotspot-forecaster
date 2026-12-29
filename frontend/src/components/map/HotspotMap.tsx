@@ -21,7 +21,7 @@ const BOUNDARY_NAME_FIELDS: Record<string, string> = {
   chicago: "community",
   san_francisco: "nhood",
   toronto: "AREA_NAME",
-  uk_met: "name",
+  uk_met: "area_name",
   madagascar: "adm1_name",
 };
 

@@ -18,8 +18,6 @@ const BOUNDARY_FILES: Record<string, string> = {
   chicago: "/data/chicago-community-areas.geojson",
   san_francisco: "/data/san-francisco-analysis-neighborhoods.geojson",
   toronto: "/data/toronto-neighbourhoods-158.geojson",
-  uk_met: "/data/uk-met-police-neighbourhoods.geojson",
-  madagascar: "/data/madagascar-admin1-regions.geojson",
 };
 
 export function useCityBoundaries(city: string): UseCityBoundariesResult {

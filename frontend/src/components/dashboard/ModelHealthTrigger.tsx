@@ -27,11 +27,9 @@ export function ModelHealthTrigger({
         <span>{modelName ?? "Model information unavailable"}</span>
       </div>
       <div className="model-health-trigger__actions">
-        <span
-          className={`model-mode ${isDemoFallback ? "model-mode--demo" : ""}`}
-        >
-          {isDemoFallback ? "Demo" : ""}
-        </span>
+        {isDemoFallback && (
+          <span className="model-mode model-mode--demo">Demo</span>
+        )}
         <button type="button" onClick={onClick} className="model-health-open">
           <Icon name="activity" size={14} />
           <span>View health</span>

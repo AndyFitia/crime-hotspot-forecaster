@@ -61,11 +61,9 @@ export function ModelMonitoringCard({
           <strong>{formatModelName(modelName)}</strong>
           {modelName && <code title={modelName}>{modelName}</code>}
         </div>
-        <span
-          className={`model-mode ${isDemoFallback ? "model-mode--demo" : ""}`}
-        >
-          {isDemoFallback ? "Demo fallback" : ""}
-        </span>
+        {isDemoFallback && (
+          <span className="model-mode model-mode--demo">Demo fallback</span>
+        )}
       </div>
 
       <div className="monitor-section">
