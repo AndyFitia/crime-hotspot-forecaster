@@ -87,6 +87,11 @@ jobs:
           context: .
           push: true
           cache-from: type=gha
+          build-args: |
+            BUNDLE_DVC_OUTPUTS=${{ vars.BUNDLE_DVC_OUTPUTS == 'true' }}
+          secrets: |
+            "dvc_username=${{ secrets.DVC_USERNAME }}"
+            "dvc_password=${{ secrets.DVC_PASSWORD }}"
           tags: |
             ${{ vars.AZURE_ACR_NAME }}.azurecr.io/crime-hotspot-api:${{ github.sha }}
             ${{ vars.AZURE_ACR_NAME }}.azurecr.io/crime-hotspot-api:latest
