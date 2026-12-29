@@ -1,14 +1,10 @@
 import { useEffect, useMemo, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+
 import type { AreaForecast, CitySummary } from "../../types/api";
-import { useChicagoCommunityAreas } from "../../hooks/useChicagoCommunityAreas";
-import {
-  createChicagoForecastLookup,
-  findChicagoForecast,
-  normalizeAreaId,
-} from "../../utils/areaMatching";
-import { ChicagoCommunityAreaProperties } from "../../types/geojson";
+import { useCityBoundaries } from "../../hooks/useCityBoundaries";
+import { matchForecastAreaToBoundary } from "../../utils/areaMatching";
 
 type MapTheme = "light" | "dark";
 
@@ -21,23 +17,44 @@ interface HotspotMapProps {
   theme: MapTheme;
 }
 
+const BOUNDARY_NAME_FIELDS: Record<string, string> = {
+  chicago: "community",
+  san_francisco: "nhood",
+  toronto: "AREA_NAME",
+  uk_met: "area_name",
+  madagascar: "adm1_name",
+};
+
+function getBoundaryName(
+  city: string,
+  properties: Record<string, unknown>,
+): string {
+  const field = BOUNDARY_NAME_FIELDS[city];
+  const value = field ? properties[field] : undefined;
+
+  return typeof value === "string" ? value : "Mapped area";
+}
+
 function createAreaTooltip(
   areaName: string,
   forecast: AreaForecast | undefined,
 ): HTMLElement {
   const container = document.createElement("div");
   container.className = "map-tooltip-content";
+
   const title = document.createElement("strong");
   title.textContent = areaName;
+
   const details = document.createElement("span");
   details.textContent = forecast
     ? `${forecast.predicted_count.toFixed(1)} predicted incidents · 95% prediction interval: ${forecast.lower_bound.toFixed(0)}–${forecast.upper_bound.toFixed(0)}`
-    : "No forecast available";
+    : "No matched forecast available";
+
   container.append(title, details);
   return container;
 }
 
-function forecastColor(intensity: number) {
+function forecastColor(intensity: number): string {
   if (intensity >= 0.72) return "#e56b61";
   if (intensity >= 0.4) return "#e7a34c";
   return "#45a99c";
@@ -55,15 +72,39 @@ export function HotspotMap({
   const mapRef = useRef<L.Map | null>(null);
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
   const baseLayerRef = useRef<L.TileLayer | null>(null);
-  const { geoJson, loading, error } = useChicagoCommunityAreas(city.city);
 
-  const forecastLookup = useMemo(
-    () => createChicagoForecastLookup(forecasts, isDemoFallback),
-    [forecasts, isDemoFallback],
+  const { geoJson, loading, error } = useCityBoundaries(city.city);
+
+  // Only real forecasts from compatible geographic units can colour polygons.
+  // London boroughs are context boundaries, not forecast areas.
+  const canColorPolygons = !isDemoFallback && city.city !== "uk_met";
+
+  const matchedForecasts = useMemo(() => {
+    const matches = new Map<object, AreaForecast>();
+
+    if (!geoJson || !canColorPolygons) return matches;
+
+    for (const forecast of forecasts) {
+      const feature = matchForecastAreaToBoundary(city.city, forecast, geoJson);
+
+      if (feature) {
+        matches.set(feature, forecast);
+      }
+    }
+
+    return matches;
+  }, [city.city, forecasts, geoJson, canColorPolygons]);
+
+  const matchedAreaIds = useMemo(
+    () =>
+      new Set(Array.from(matchedForecasts.values(), (item) => item.area_id)),
+    [matchedForecasts],
   );
 
+  // Create the Leaflet map only once.
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
+
     const map = L.map(containerRef.current, {
       zoomControl: false,
       preferCanvas: true,
@@ -82,19 +123,22 @@ export function HotspotMap({
     };
   }, []);
 
+  // Update the background tile layer when the theme changes.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    if (baseLayerRef.current) map.removeLayer(baseLayerRef.current);
 
-    // Light mode uses OpenStreetMap Standard. Dark mode uses CARTO Dark Matter
-    // when a key is configured; without one, fall back to OSM instead of showing
-    // CARTO's "API key required" watermark.
+    if (baseLayerRef.current) {
+      map.removeLayer(baseLayerRef.current);
+    }
+
     const cartoApiKey = import.meta.env.VITE_CARTO_API_KEY?.trim();
     const useCartoDark = theme === "dark" && Boolean(cartoApiKey);
+
     const tileUrl = useCartoDark
       ? `https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}.png?key=${encodeURIComponent(cartoApiKey!)}`
       : "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
+
     const attribution = useCartoDark
       ? '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, &copy; <a href="https://carto.com/attributions">CARTO</a>'
       : '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
@@ -104,55 +148,56 @@ export function HotspotMap({
       maxZoom: useCartoDark ? 20 : 19,
       attribution,
     }).addTo(map);
+
     baseLayerRef.current.bringToBack();
   }, [theme]);
 
+  // Move the map to the selected city.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
+
     map.setView([city.center_lat, city.center_lon], city.default_zoom);
   }, [city.city, city.center_lat, city.center_lon, city.default_zoom]);
 
+  // Render boundaries and forecast markers.
   useEffect(() => {
     const map = mapRef.current;
     const group = layerGroupRef.current;
+
     if (!map || !group) return;
 
     group.clearLayers();
 
-    if (city.city === "chicago") {
-      if (!geoJson) return;
-      const maxCount = Math.max(
-        1,
-        ...forecasts.map((item) => item.predicted_count),
-      );
-      let geoJsonLayer: L.GeoJSON;
+    const maxCount = Math.max(
+      1,
+      ...forecasts.map((item) => item.predicted_count),
+    );
 
-      geoJsonLayer = L.geoJSON(geoJson, {
+    // Render the city's available geographic boundaries.
+    if (geoJson) {
+      let boundaryLayer: L.GeoJSON;
+
+      boundaryLayer = L.geoJSON(geoJson, {
         style: (feature) => {
           if (!feature) return {};
-          const properties =
-            feature.properties as ChicagoCommunityAreaProperties;
-          const forecast = findChicagoForecast(
-            properties,
-            forecastLookup,
-            isDemoFallback,
-          );
-          const isSelected = isDemoFallback
-            ? forecast?.area_id === selectedAreaId
-            : normalizeAreaId(properties.area_numbe) ===
-              normalizeAreaId(selectedAreaId ?? "");
 
+          const forecast = matchedForecasts.get(feature);
+          const isSelected = forecast?.area_id === selectedAreaId;
+
+          // Unmatched boundaries remain neutral.
           if (!forecast) {
             return {
               fillColor: theme === "dark" ? "#64748b" : "#9ba8b8",
-              color: theme === "dark" ? "#334155" : "#ffffff",
+              color: theme === "dark" ? "#64748b" : "#64748b",
               weight: isSelected ? 3 : 1,
-              fillOpacity: theme === "dark" ? 0.13 : 0.15,
+              fillOpacity: theme === "dark" ? 0.12 : 0.08,
+              opacity: 0.8,
             };
           }
 
           const intensity = forecast.predicted_count / maxCount;
+
           return {
             fillColor: forecastColor(intensity),
             color: isSelected
@@ -167,51 +212,59 @@ export function HotspotMap({
             fillOpacity: isSelected ? 0.88 : 0.64,
           };
         },
+
         onEachFeature: (feature, layer) => {
-          const properties =
-            feature.properties as ChicagoCommunityAreaProperties;
-          const forecast = findChicagoForecast(
-            properties,
-            forecastLookup,
-            isDemoFallback,
-          );
-          layer.bindTooltip(createAreaTooltip(properties.community, forecast), {
+          const properties = (feature.properties ?? {}) as Record<
+            string,
+            unknown
+          >;
+
+          const areaName = getBoundaryName(city.city, properties);
+          const forecast = matchedForecasts.get(feature);
+
+          layer.bindTooltip(createAreaTooltip(areaName, forecast), {
             className: "sentinel-map-tooltip",
             direction: "top",
             sticky: true,
           });
-          layer.on("click", () => {
-            if (isDemoFallback && !forecast) return;
-            const areaId = isDemoFallback
-              ? forecast!.area_id
-              : normalizeAreaId(properties.area_numbe);
-            onSelectArea(areaId);
-          });
+
+          // Only matched forecast polygons are selectable.
+          if (forecast) {
+            layer.on("click", () => {
+              onSelectArea(forecast.area_id);
+            });
+          }
+
           layer.on("mouseover", () => {
             if (layer instanceof L.Path) {
               layer.setStyle({
                 weight: 2.5,
-                fillOpacity: forecast ? 0.88 : 0.25,
+                fillOpacity: forecast ? 0.88 : 0.2,
               });
+
               layer.bringToFront();
             }
           });
-          layer.on("mouseout", () => geoJsonLayer.resetStyle(layer));
+
+          layer.on("mouseout", () => {
+            boundaryLayer.resetStyle(layer);
+          });
         },
       });
-      geoJsonLayer.addTo(group);
-      return;
+
+      boundaryLayer.addTo(group);
     }
 
-    const maxCount = Math.max(
-      1,
-      ...forecasts.map((item) => item.predicted_count),
-    );
+    // Render circle markers for forecasts that do not have matched polygons.
     for (const item of forecasts) {
+      if (matchedAreaIds.has(item.area_id)) continue;
+
       if (item.latitude === null || item.longitude === null) continue;
+
       const intensity = item.predicted_count / maxCount;
       const color = forecastColor(intensity);
       const isSelected = item.area_id === selectedAreaId;
+
       const marker = L.circleMarker([item.latitude, item.longitude], {
         radius: 8 + intensity * 14,
         fillColor: color,
@@ -219,53 +272,48 @@ export function HotspotMap({
         weight: isSelected ? 3 : 1.5,
         fillOpacity: 0.72,
       });
+
       marker.bindTooltip(createAreaTooltip(item.area_name, item), {
         className: "sentinel-map-tooltip",
         direction: "top",
       });
+
       marker.on("click", () => onSelectArea(item.area_id));
       marker.addTo(group);
     }
   }, [
-    city,
+    city.city,
     forecasts,
     selectedAreaId,
     onSelectArea,
     geoJson,
-    forecastLookup,
-    isDemoFallback,
+    matchedForecasts,
+    matchedAreaIds,
     theme,
   ]);
 
+  // Focus the map on the selected polygon or forecast marker.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !selectedAreaId) return;
 
+    const selectedFeature = geoJson?.features.find(
+      (feature) => matchedForecasts.get(feature)?.area_id === selectedAreaId,
+    );
+
     let target: L.LatLng | null = null;
 
-    if (city.city === "chicago" && geoJson) {
-      const selectedFeature = geoJson.features.find((feature) => {
-        const properties = feature.properties as ChicagoCommunityAreaProperties;
-        const forecast = findChicagoForecast(
-          properties,
-          forecastLookup,
-          isDemoFallback,
-        );
+    if (selectedFeature) {
+      const bounds = L.geoJSON(selectedFeature).getBounds();
 
-        return isDemoFallback
-          ? forecast?.area_id === selectedAreaId
-          : normalizeAreaId(properties.area_numbe) ===
-              normalizeAreaId(selectedAreaId);
-      });
-
-      if (selectedFeature) {
-        const bounds = L.geoJSON(selectedFeature).getBounds();
-        if (bounds.isValid()) target = bounds.getCenter();
+      if (bounds.isValid()) {
+        target = bounds.getCenter();
       }
     } else {
       const selectedForecast = forecasts.find(
         (item) => item.area_id === selectedAreaId,
       );
+
       if (
         selectedForecast?.latitude != null &&
         selectedForecast.longitude != null
@@ -283,31 +331,26 @@ export function HotspotMap({
         duration: 0.6,
       });
     }
-  }, [
-    city.city,
-    selectedAreaId,
-    geoJson,
-    forecasts,
-    forecastLookup,
-    isDemoFallback,
-  ]);
+  }, [city.city, selectedAreaId, geoJson, forecasts, matchedForecasts]);
 
   return (
     <>
       {loading && (
         <div className="map-data-status" role="status">
-          Loading community boundaries…
+          Loading geographic boundaries…
         </div>
       )}
+
       {error && (
         <div className="map-data-status map-data-error" role="alert">
           {error}
         </div>
       )}
+
       <div
         ref={containerRef}
         className="map-canvas"
-        aria-label="Interactive crime forecast map"
+        aria-label="Interactive forecast map"
       />
     </>
   );

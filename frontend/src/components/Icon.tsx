@@ -39,6 +39,7 @@ const iconPaths: Record<string, ReactNode> = {
     </>
   ),
   activity: <path d="M3 12h4l3-8 4 16 3-8h4" />,
+  "arrow-up-right": <path d="M7 17 17 7M8 7h9v9" />,
   map: (
     <>
       <path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3Z" />
@@ -90,6 +91,24 @@ const iconPaths: Record<string, ReactNode> = {
     </>
   ),
   check: <path d="M20 6 9 17l-5-5" />,
+  "check-circle": (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="m8 12 2.5 2.5L16 9" />
+    </>
+  ),
+  "alert-triangle": (
+    <>
+      <path d="M10.3 3.9 2.7 17a2 2 0 0 0 1.7 3h15.2a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+      <path d="M12 9v4m0 3h.01" />
+    </>
+  ),
+  "external-link": (
+    <>
+      <path d="M14 4h6v6m0-6-9 9" />
+      <path d="M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6" />
+    </>
+  ),
 };
 
 interface IconProps {
