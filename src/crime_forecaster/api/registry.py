@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import pickle
 from collections import OrderedDict
 from dataclasses import dataclass
@@ -96,6 +97,21 @@ def advance_period(period_start: date, time_step: TimeStep, steps: int = 1) -> d
         year, month_zero = divmod(month_index, 12)
         return date(year, month_zero + 1, 1)
     raise ValueError(f"Unsupported time_step: {time_step}")
+
+
+def effective_max_roll_forward_steps(
+    time_step: TimeStep,
+    reporting_lag_days: int,
+    base_max_steps: int,
+) -> int:
+    """Allow rolling across a city's configured reporting lag plus a short grace buffer."""
+    if time_step == TimeStep.WEEK:
+        lag_steps = math.ceil(max(0, reporting_lag_days) / 7) + 4
+    elif time_step == TimeStep.MONTH:
+        lag_steps = math.ceil(max(0, reporting_lag_days) / 30) + 2
+    else:
+        raise ValueError(f"Unsupported time_step: {time_step}")
+    return max(base_max_steps, lag_steps)
 
 
 def resolve_forecast_horizon(
@@ -361,10 +377,15 @@ class ForecastService:
     ) -> ForecastFrameResult:
         eval_date = as_of or datetime.now(UTC).date()
         forecast_cfg = self.pipe_cfg.get("forecasting", {})
-        max_steps = int(
+        base_max_steps = int(
             forecast_cfg.get("max_weekly_roll_forward_steps", 4)
             if bundle.config.time_step == TimeStep.WEEK
             else forecast_cfg.get("max_monthly_roll_forward_steps", 2)
+        )
+        max_steps = effective_max_roll_forward_steps(
+            bundle.config.time_step,
+            bundle.config.reporting_lag_days,
+            base_max_steps,
         )
         horizon_steps = resolve_forecast_horizon(
             bundle.latest_data_period,
