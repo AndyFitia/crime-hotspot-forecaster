@@ -7,6 +7,7 @@ import json
 import logging
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 from scipy.stats import ks_2samp
@@ -62,63 +63,74 @@ def compute_feature_drift_share(
     return drift_share, p_values
 
 
-def main() -> None:
-    """Run the offline 2024-vs-2025 city drift report from one CLI command."""
-    from crime_forecaster.core.config import (
-        get_city_config,
-        get_settings,
-        load_pipeline_config,
-    )
+def load_live_and_reference_mae(
+    scores_csv: Path,
+    metadata_path: Path,
+) -> tuple[float | None, float | None]:
+    """Load live MAE from post-hoc scores CSV and reference val MAE from model metadata."""
+    scores_df = pd.read_csv(scores_csv)
+    if "absolute_error" not in scores_df.columns:
+        raise ValueError(f"Scores CSV missing required 'absolute_error' column: {scores_csv}")
+
+    abs_err = pd.to_numeric(scores_df["absolute_error"], errors="coerce").dropna()
+    live_mae = float(abs_err.mean()) if not abs_err.empty else None
+
+    reference_mae: float | None = None
+    if metadata_path.is_file():
+        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+        val_metrics = metadata.get("val_metrics")
+        if isinstance(val_metrics, dict) and val_metrics.get("mae") is not None:
+            reference_mae = float(val_metrics["mae"])
+
+    return live_mae, reference_mae
+
+
+def evaluate_city_drift(
+    *,
+    city: str,
+    source_df: pd.DataFrame,
+    country_code: str,
+    ref_end: pd.Timestamp,
+    cur_start: pd.Timestamp,
+    monitoring_config: dict[str, Any],
+    report_path: Path | None = None,
+    ref_start: pd.Timestamp | None = None,
+    cur_end: pd.Timestamp | None = None,
+    weather_path: Path | None = None,
+    live_mae: float | None = None,
+    reference_mae: float | None = None,
+) -> dict[str, Any]:
+    """Evaluate feature drift between two date windows and apply the retrain policy."""
     from crime_forecaster.features.builder import NUMERIC_FEATURE_COLUMNS, build_features
     from crime_forecaster.monitoring.trigger import evaluate_retrain_policy
 
-    parser = argparse.ArgumentParser(description="Compare processed city data for feature drift.")
-    parser.add_argument(
-        "--city",
-        default=None,
-        help="Configured city and parquet filename (defaults to pipeline YAML)",
-    )
-    parser.add_argument("--ref-end", default=None, help="Reference period end (YYYY-MM-DD)")
-    parser.add_argument("--cur-start", default=None, help="Current period start (YYYY-MM-DD)")
-    parser.add_argument(
-        "--output",
-        type=Path,
-        default=None,
-        help="JSON summary path (HTML remains beside it)",
-    )
-    args = parser.parse_args()
-
-    settings = get_settings()
-    pipeline_config = load_pipeline_config(settings.configs_dir)
-    monitoring_config = pipeline_config["monitoring"]
-    city = args.city or pipeline_config["pipeline"]["default_city"]
-    ref_end = pd.Timestamp(args.ref_end or monitoring_config["reference_period_end"])
-    cur_start = pd.Timestamp(args.cur_start or monitoring_config["current_period_start"])
     if ref_end >= cur_start:
-        parser.error("--ref-end must be earlier than --cur-start")
+        raise ValueError("ref_end must be earlier than cur_start")
+    if ref_start is not None and ref_start > ref_end:
+        raise ValueError("ref_start must be on or before ref_end")
+    if cur_end is not None and cur_end < cur_start:
+        raise ValueError("cur_end must be on or after cur_start")
 
-    input_path = settings.data_dir / "processed" / f"{city}.parquet"
-    if not input_path.is_file():
-        parser.error(f"Processed data file not found: {input_path}")
-
-    city_config = get_city_config(city, settings.configs_dir)
-    source_df = pd.read_parquet(input_path)
-    weather_candidate = settings.data_dir / "processed" / f"{city}_weather.parquet"
-    weather_path = weather_candidate if weather_candidate.is_file() else None
     featured = build_features(
         source_df,
-        country_code=city_config.country_code,
+        country_code=country_code,
         weather_path=weather_path,
     )
     period_starts = pd.to_datetime(featured["period_start"])
-    reference_df = featured.loc[period_starts <= ref_end].copy()
-    current_df = featured.loc[period_starts >= cur_start].copy()
-    if reference_df.empty or current_df.empty:
-        parser.error("Date ranges must each include at least one featured observation")
 
-    report_path = (
-        settings.artifacts_dir / "reports" / f"{city}_drift_{ref_end.year}_vs_{cur_start.year}.html"
-    )
+    ref_mask = period_starts <= ref_end
+    if ref_start is not None:
+        ref_mask &= period_starts >= ref_start
+
+    cur_mask = period_starts >= cur_start
+    if cur_end is not None:
+        cur_mask &= period_starts <= cur_end
+
+    reference_df = featured.loc[ref_mask].copy()
+    current_df = featured.loc[cur_mask].copy()
+    if reference_df.empty or current_df.empty:
+        raise ValueError("Date ranges must each include at least one featured observation")
+
     feature_columns = (*NUMERIC_FEATURE_COLUMNS, "incident_count")
     drift_share, p_values = compute_feature_drift_share(
         reference_df,
@@ -130,20 +142,138 @@ def main() -> None:
     status = evaluate_retrain_policy(
         city=city,
         drifted_feature_share=drift_share,
-        live_mae=None,
-        reference_mae=None,
+        live_mae=live_mae,
+        reference_mae=reference_mae,
         mae_degradation_ratio_threshold=float(monitoring_config["mae_degradation_ratio_threshold"]),
         drift_share_threshold=float(monitoring_config["drift_share_threshold"]),
-        report_url=report_path.as_posix(),
+        report_url=report_path.as_posix() if report_path is not None else None,
     )
+    summary: dict[str, Any] = status.model_dump(mode="json")
+    summary["p_values"] = p_values
+    if ref_start is not None:
+        summary["reference_period_start"] = ref_start.date().isoformat()
+    summary["reference_period_end"] = ref_end.date().isoformat()
+    summary["current_period_start"] = cur_start.date().isoformat()
+    if cur_end is not None:
+        summary["current_period_end"] = cur_end.date().isoformat()
+    return summary
+
+
+def main() -> None:
+    """Run the offline city drift report and retrain-trigger policy CLI."""
+    from crime_forecaster.core.config import (
+        get_city_config,
+        get_settings,
+        load_pipeline_config,
+    )
+
+    parser = argparse.ArgumentParser(description="Compare processed city data for feature drift.")
+    parser.add_argument(
+        "--city",
+        default=None,
+        help="Configured city and parquet filename (defaults to pipeline YAML)",
+    )
+    parser.add_argument("--ref-start", default=None, help="Optional reference start (YYYY-MM-DD)")
+    parser.add_argument("--ref-end", default=None, help="Reference period end (YYYY-MM-DD)")
+    parser.add_argument("--cur-start", default=None, help="Current period start (YYYY-MM-DD)")
+    parser.add_argument("--cur-end", default=None, help="Optional current end (YYYY-MM-DD)")
+    parser.add_argument(
+        "--data",
+        type=Path,
+        default=None,
+        help="Optional input Parquet path (defaults to data/processed/<city>.parquet)",
+    )
+    parser.add_argument(
+        "--weather",
+        type=Path,
+        default=None,
+        help="Optional weather Parquet path (defaults to data/processed/<city>_weather.parquet)",
+    )
+    parser.add_argument(
+        "--scores-csv",
+        type=Path,
+        default=None,
+        help="Optional posthoc_scores.csv path to include live vs reference MAE in trigger policy",
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        help="JSON summary path (HTML report is written beside it)",
+    )
+    args = parser.parse_args()
+
+    settings = get_settings()
+    pipeline_config = load_pipeline_config(settings.configs_dir)
+    monitoring_config = pipeline_config["monitoring"]
+    city = args.city or pipeline_config["pipeline"]["default_city"]
+    ref_start = pd.Timestamp(args.ref_start) if args.ref_start else None
+    ref_end = pd.Timestamp(args.ref_end or monitoring_config["reference_period_end"])
+    cur_start = pd.Timestamp(args.cur_start or monitoring_config["current_period_start"])
+    cur_end = pd.Timestamp(args.cur_end) if args.cur_end else None
+
+    if ref_end >= cur_start:
+        parser.error("--ref-end must be earlier than --cur-start")
+    if ref_start is not None and ref_start > ref_end:
+        parser.error("--ref-start must be on or before --ref-end")
+    if cur_end is not None and cur_end < cur_start:
+        parser.error("--cur-end must be on or after --cur-start")
+
+    input_path = args.data or (settings.data_dir / "processed" / f"{city}.parquet")
+    if not input_path.is_file():
+        parser.error(f"Processed data file not found: {input_path}")
+
+    weather_path: Path | None
+    if args.weather is not None:
+        if not args.weather.is_file():
+            parser.error(f"Weather data file not found: {args.weather}")
+        weather_path = args.weather
+    else:
+        weather_candidate = settings.data_dir / "processed" / f"{city}_weather.parquet"
+        weather_path = weather_candidate if weather_candidate.is_file() else None
+
+    live_mae: float | None = None
+    reference_mae: float | None = None
+    if args.scores_csv is not None:
+        if not args.scores_csv.is_file():
+            parser.error(f"Scores CSV file not found: {args.scores_csv}")
+        metadata_path = settings.artifacts_dir / "models" / city / "metadata.json"
+        live_mae, reference_mae = load_live_and_reference_mae(args.scores_csv, metadata_path)
+
+    city_config = get_city_config(city, settings.configs_dir)
+    source_df = pd.read_parquet(input_path)
     output_path = args.output or (
         settings.artifacts_dir / "reports" / f"{city}_drift_{ref_end.year}_vs_{cur_start.year}.json"
     )
+    report_path = (
+        output_path.with_suffix(".html")
+        if args.output is not None
+        else (
+            settings.artifacts_dir
+            / "reports"
+            / f"{city}_drift_{ref_end.year}_vs_{cur_start.year}.html"
+        )
+    )
+
+    try:
+        summary = evaluate_city_drift(
+            city=city,
+            source_df=source_df,
+            country_code=city_config.country_code,
+            ref_start=ref_start,
+            ref_end=ref_end,
+            cur_start=cur_start,
+            cur_end=cur_end,
+            monitoring_config=monitoring_config,
+            report_path=report_path,
+            weather_path=weather_path,
+            live_mae=live_mae,
+            reference_mae=reference_mae,
+        )
+    except ValueError as exc:
+        parser.error(str(exc))
+
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    summary = status.model_dump(mode="json")
-    summary["p_values"] = p_values
-    summary["reference_period_end"] = ref_end.date().isoformat()
-    summary["current_period_start"] = cur_start.date().isoformat()
     output_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(summary, indent=2))
 
