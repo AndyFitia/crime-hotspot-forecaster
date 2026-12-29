@@ -159,28 +159,28 @@ stages:
     deps:
     - path: configs/cities/toronto.yaml
       hash: md5
-      md5: cb1195828fb302c331f0ddc13616a992
-      size: 724
+      md5: acc9ecf0e11dbc0c218945218057f306
+      size: 702
     - path: configs/maps/toronto_areas.csv
       hash: md5
-      md5: 41f561f6afc80f3fb34522fd82caff2f
-      size: 3594
+      md5: dbd33c03ba87a2476937d17d9c2c72e3
+      size: 3435
     - path: configs/maps/toronto_mci.csv
       hash: md5
-      md5: 8d0042ae15093af5b8f48ca0b5befab3
-      size: 128
+      md5: bf9342ff58037c6a00c2fa49c05ee1f4
+      size: 122
     - path: src/crime_forecaster/data/adapters/toronto.py
       hash: md5
-      md5: 3a78f919ad40a1c48ae002da290f3eb2
-      size: 3538
+      md5: 8e0f9d0d21026b93704e06d1edad269c
+      size: 3392
     - path: src/crime_forecaster/data/base.py
       hash: md5
-      md5: dac7ecd31a402c64b1152d28b3899746
-      size: 10379
+      md5: 57673e049426552612ceda53f58777e4
+      size: 10114
     - path: src/crime_forecaster/data/http.py
       hash: md5
-      md5: 0a618dffcd49a10668769cbdaec74647
-      size: 2692
+      md5: e4168afbe847bdd76cce7024ff6d09f5
+      size: 2611
     params:
       params.yaml:
         ingest.end_date: '2026-09-20'
@@ -188,28 +188,28 @@ stages:
     outs:
     - path: data/processed/toronto.parquet
       hash: md5
-      md5: f37b00a7240255a8fde439cd53481044
-      size: 171281
+      md5: d53095cb1be931b3fabbc2b622a419ca
+      size: 171792
   ingest_toronto_weather:
     cmd: uv run crime-ingest-weather --city toronto --start 2021-01-01 --end 
       2026-09-20
     deps:
     - path: configs/cities/toronto.yaml
       hash: md5
-      md5: cb1195828fb302c331f0ddc13616a992
-      size: 724
+      md5: acc9ecf0e11dbc0c218945218057f306
+      size: 702
     - path: src/crime_forecaster/data/http.py
       hash: md5
-      md5: 0a618dffcd49a10668769cbdaec74647
-      size: 2692
+      md5: e4168afbe847bdd76cce7024ff6d09f5
+      size: 2611
     - path: src/crime_forecaster/data/validation.py
       hash: md5
-      md5: cff0cd6cfdcb54265754bd0b13732881
-      size: 4779
+      md5: 768b5b1ee4797aab25a029f9cd2bc852
+      size: 4647
     - path: src/crime_forecaster/data/weather.py
       hash: md5
-      md5: 7b28e8b6c5311da25d2439a058d546bd
-      size: 3923
+      md5: df96003911d6a758aa6539ddea6fa2dd
+      size: 6767
     params:
       params.yaml:
         ingest.end_date: '2026-09-20'
@@ -217,8 +217,8 @@ stages:
     outs:
     - path: data/processed/toronto_weather.parquet
       hash: md5
-      md5: 3b68776a17bff5c84cc6c27b1676b44b
-      size: 7829
+      md5: 585691e28bfe9ac89ee1cac77b14db2b
+      size: 7838
   train_san_francisco:
     cmd: uv run crime-train --city san_francisco --model all
     deps:
