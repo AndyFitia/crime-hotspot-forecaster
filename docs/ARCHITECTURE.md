@@ -46,10 +46,18 @@ Implemented in `src/crime_forecaster/xai/audit.py`:
 ### Contract 5: OpenAPI v1 Endpoints (`src/crime_forecaster/api/schemas.py`)
 - `GET /health`: health status and `X-Process-Time-Ms` latency header
 - `GET /api/v1/cities`: configured locations, scopes, and caveats
-- `GET /api/v1/forecast?city=chicago&crime_family=all`: area forecasts with 95% Poisson uncertainty bounds
+- `GET /api/v1/forecast?city=chicago&crime_family=all`: area forecasts with 95% Poisson uncertainty bounds plus horizon metadata (`data_through_period`, `forecast_horizon_steps`, `weather_source`)
 - `GET /api/v1/hotspots?city=chicago&top=10`: top-$k$ highest-count areas
 - `GET /api/v1/explain?city=chicago&area_id=1&crime_family=property`: local attributions and XAI audit score
 - `GET /api/v1/monitoring/{city}`: feature drift share, live MAE vs. reference MAE, and retrain trigger state
+
+#### Recursive Multi-Step Serving & Weather Inputs
+When upstream reporting lag places the latest mature snapshot behind the current ISO week or month, `ForecastService` constructs strictly causal next-period features (`build_next_period_features`) and rolls forward recursively up to `forecasting.max_weekly_roll_forward_steps` (default `4`) or `forecasting.max_monthly_roll_forward_steps` (default `2`) from `configs/pipeline.yaml`. Uncertainty bounds scale by $\sqrt{h}$ for horizon $h$. If the gap exceeds the configured cap (for example, quarterly-lag datasets), serving stays at $h = 1$ past the latest published period instead of extrapolating indefinitely.
+
+Future weather inputs follow a three-tier fallback chain:
+1. `observed`: matching period from `<city>_weather.parquet`.
+2. `open_meteo_forecast`: short-timeout Open-Meteo Forecast API lookup (cached per city per day, disabled via `ENABLE_LIVE_WEATHER_FORECAST=false`).
+3. `seasonal_climatology`: historical city mean for the matching ISO week (or calendar month fallback).
 
 ## 3. Weekly MLOps Loop (Stage 9 -> Stage 1)
 

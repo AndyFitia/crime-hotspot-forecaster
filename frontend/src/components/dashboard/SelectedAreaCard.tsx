@@ -1,4 +1,4 @@
-import type { AreaForecast, CitySummary } from "../../types/api";
+import type { AreaForecast, CitySummary, WeatherSource } from "../../types/api";
 import { Icon } from "../Icon";
 import {
   formatCrimeFamilyLabel,
@@ -10,12 +10,24 @@ interface SelectedAreaCardProps {
   selectedForecast: AreaForecast | undefined;
   activeCity: CitySummary | null;
   maxForecast: number;
+  dataThroughPeriod?: string | null;
+  forecastHorizonSteps?: number;
+  weatherSource?: WeatherSource;
 }
+
+const WEATHER_SOURCE_LABELS: Record<Exclude<WeatherSource, "none">, string> = {
+  open_meteo_forecast: "Open-Meteo forecast",
+  seasonal_climatology: "Seasonal average",
+  observed: "Observed",
+};
 
 export function SelectedAreaCard({
   selectedForecast,
   activeCity,
   maxForecast,
+  dataThroughPeriod = null,
+  forecastHorizonSteps = 1,
+  weatherSource = "none",
 }: SelectedAreaCardProps) {
   const isUnrest = activeCity?.target_scope === "unrest_and_political_violence";
   const periodWord =
@@ -44,7 +56,9 @@ export function SelectedAreaCard({
 
   const prevTooltip =
     selectedForecast && selectedForecast.previous_period_count !== null
-      ? `Previous period actual: ${numberFormat.format(selectedForecast.previous_period_count)}`
+      ? forecastHorizonSteps > 1
+        ? `Prior step estimate: ${numberFormat.format(selectedForecast.previous_period_count)}`
+        : `Previous period actual: ${numberFormat.format(selectedForecast.previous_period_count)}`
       : undefined;
 
   return (
@@ -103,6 +117,21 @@ export function SelectedAreaCard({
             <span>Forecast period</span>
             <strong>{selectedForecast.period_start}</strong>
           </div>
+          {dataThroughPeriod && (
+            <div className="selected-meta-row">
+              <span>Data through</span>
+              <strong>
+                {dataThroughPeriod}
+                {forecastHorizonSteps > 1 ? ` · h+${forecastHorizonSteps}` : ""}
+              </strong>
+            </div>
+          )}
+          {weatherSource !== "none" && (
+            <div className="selected-meta-row">
+              <span>Weather input</span>
+              <strong>{WEATHER_SOURCE_LABELS[weatherSource]}</strong>
+            </div>
+          )}
         </>
       ) : (
         <div className="empty-insight">

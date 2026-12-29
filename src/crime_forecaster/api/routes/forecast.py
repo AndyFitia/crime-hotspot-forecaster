@@ -16,12 +16,15 @@ def get_forecast(
     crime_family: str = Query(default="all", description="Crime family filter or 'all'"),
 ) -> ForecastResponse:
     service = get_forecast_service()
-    bundle, target_period, forecasts = service.forecast_city(city=city, crime_family=crime_family)
+    bundle, frame_result, forecasts = service.forecast_city(city=city, crime_family=crime_family)
     return ForecastResponse(
         city=bundle.config.city,
         display_name=bundle.config.display_name,
         time_step=bundle.config.time_step,
-        target_period=target_period,
+        target_period=frame_result.target_period,
+        data_through_period=frame_result.data_through_period,
+        forecast_horizon_steps=frame_result.horizon_steps,
+        weather_source=frame_result.weather_source,
         model_name=bundle.model_name,
         is_demo_fallback=bundle.is_demo_fallback,
         ethical_caveat=bundle.config.ethical_caveat,
@@ -36,12 +39,14 @@ def get_hotspots(
     crime_family: str = Query(default="all"),
 ) -> HotspotsResponse:
     service = get_forecast_service()
-    bundle, target_period, forecasts = service.forecast_city(city=city, crime_family=crime_family)
+    bundle, frame_result, forecasts = service.forecast_city(city=city, crime_family=crime_family)
     ranked = sorted(forecasts, key=lambda f: f.predicted_count, reverse=True)[:top]
     return HotspotsResponse(
         city=bundle.config.city,
         display_name=bundle.config.display_name,
-        target_period=target_period,
+        target_period=frame_result.target_period,
+        data_through_period=frame_result.data_through_period,
+        forecast_horizon_steps=frame_result.horizon_steps,
         crime_family=crime_family,
         top_k=len(ranked),
         ethical_caveat=bundle.config.ethical_caveat,

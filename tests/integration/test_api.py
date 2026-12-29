@@ -45,6 +45,14 @@ def test_forecast_and_hotspots_for_chicago() -> None:
     assert fc_resp.status_code == 200
     fc = fc_resp.json()
     assert fc["city"] == "chicago"
+    assert fc["data_through_period"] is not None
+    assert fc["forecast_horizon_steps"] >= 1
+    assert fc["weather_source"] in {
+        "observed",
+        "open_meteo_forecast",
+        "seasonal_climatology",
+        "none",
+    }
     assert len(fc["forecasts"]) > 0
     first = fc["forecasts"][0]
     assert first["lower_bound"] <= first["predicted_count"] <= first["upper_bound"]
@@ -61,6 +69,8 @@ def test_explain_endpoint_includes_icai_2026_trust_score() -> None:
     )
     assert resp.status_code == 200
     body = resp.json()
+    assert body["data_through_period"] is not None
+    assert body["forecast_horizon_steps"] >= 1
     assert len(body["contributions"]) > 0
     audit = body["audit"]
     assert 0.0 <= audit["robustness"] <= 1.0

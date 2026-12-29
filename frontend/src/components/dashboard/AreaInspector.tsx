@@ -4,6 +4,7 @@ import type {
   CrimeFamily,
   ExplainResponse,
   MonitoringResponse,
+  WeatherSource,
 } from "../../types/api";
 import { XaiTrustPanel } from "../XaiTrustPanel";
 import { ModelHealthTrigger } from "./ModelHealthTrigger";
@@ -20,6 +21,9 @@ interface AreaInspectorProps {
   monitoring: MonitoringResponse | null;
   modelName: string | null;
   isDemoFallback: boolean;
+  dataThroughPeriod?: string | null;
+  forecastHorizonSteps?: number;
+  weatherSource?: WeatherSource;
   onOpenModelHealth: () => void;
 }
 
@@ -34,6 +38,9 @@ export function AreaInspector({
   monitoring,
   modelName,
   isDemoFallback,
+  dataThroughPeriod = null,
+  forecastHorizonSteps = 1,
+  weatherSource = "none",
   onOpenModelHealth,
 }: AreaInspectorProps) {
   return (
@@ -42,6 +49,9 @@ export function AreaInspector({
         activeCity={activeCity}
         selectedForecast={selectedForecast}
         maxForecast={maxForecast}
+        dataThroughPeriod={dataThroughPeriod}
+        forecastHorizonSteps={forecastHorizonSteps}
+        weatherSource={weatherSource}
       />
       <XaiTrustPanel
         explanation={explanation}

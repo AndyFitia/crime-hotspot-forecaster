@@ -43,3 +43,9 @@ monitoring:
   min_logged_periods_for_eval: 2
   reference_period_end: "2024-12-31"
   current_period_start: "2025-01-01"
+
+forecasting:
+  max_weekly_roll_forward_steps: 4
+  max_monthly_roll_forward_steps: 2
+  enable_live_weather_forecast: true
+  weather_forecast_timeout_seconds: 3.5

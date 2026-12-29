@@ -2,6 +2,11 @@
 
 export type TimeStep = "week" | "month";
 export type TargetScope = "reported_crime" | "unrest_and_political_violence";
+export type WeatherSource =
+  | "observed"
+  | "open_meteo_forecast"
+  | "seasonal_climatology"
+  | "none";
 
 export type CrimeFamily =
   | "all"
@@ -46,6 +51,9 @@ export interface ForecastResponse {
   display_name: string;
   time_step: TimeStep;
   target_period: string;
+  data_through_period?: string | null;
+  forecast_horizon_steps?: number;
+  weather_source?: WeatherSource;
   model_name: string;
   is_demo_fallback: boolean;
   ethical_caveat: string;
@@ -75,6 +83,8 @@ export interface ExplainResponse {
   area_id: string;
   area_name: string;
   target_period: string;
+  data_through_period?: string | null;
+  forecast_horizon_steps?: number;
   crime_family: string;
   predicted_count: number;
   contributions: FeatureContribution[];
