@@ -471,6 +471,15 @@
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
+.accent-eyebrow--demo {
+  color: var(--orange);
+}
+
+.accent-eyebrow--demo span {
+  background: var(--orange);
+  box-shadow: 0 0 0 3px var(--orange-soft);
+}
+
 .metric-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -653,6 +662,12 @@
   white-space: nowrap;
   font-size: 8px;
   font-weight: 800;
+}
+
+.ethics-banner--demo .demo-label {
+  color: var(--orange);
+  background: color-mix(in srgb, var(--orange) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--orange) 38%, transparent);
 }
 
 .ethics-details {
@@ -1545,11 +1560,18 @@
 }
 
 .filter-dropdown-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   flex: 1;
   min-width: 0;
   overflow: hidden;
   font-size: 12px;
   font-weight: 650;
+}
+
+.filter-dropdown-value > span:first-child {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1619,6 +1641,32 @@
 
 .filter-dropdown-option.is-selected svg {
   color: var(--accent);
+}
+
+.filter-dropdown-option.is-muted {
+  opacity: 0.78;
+}
+
+.filter-dropdown-option-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.filter-dropdown-badge {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 2px 6px;
+  color: var(--orange);
+  border: 1px solid color-mix(in srgb, var(--orange) 35%, transparent);
+  border-radius: 5px;
+  background: var(--orange-soft);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
 }
 
 @keyframes dropdown-appear {

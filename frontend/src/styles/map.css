@@ -716,6 +716,11 @@ button.system-status:hover {
   min-width: 0;
 }
 
+.app-shell--map-workspace .map-workspace-notices .ethics-banner--demo {
+  border-color: color-mix(in srgb, var(--orange) 45%, var(--border));
+  background: color-mix(in srgb, var(--orange-soft) 88%, var(--surface));
+}
+
 .app-shell--map-workspace .map-workspace-notices .ethics-banner__header {
   align-items: center;
   gap: 10px;

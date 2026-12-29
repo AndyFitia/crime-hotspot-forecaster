@@ -45,8 +45,10 @@ export function DashboardHeader({
   const rolledLabel = isMonthly ? "THIS MONTH FORECAST" : "THIS WEEK FORECAST";
   const isLongLag = Boolean(activeCity && activeCity.reporting_lag_days >= 30);
   const cadenceLabel = isMonthly ? "MONTHLY FORECAST" : "WEEKLY FORECAST";
-  const lagLabel =
-    horizonSteps > 1
+  const isDemo = Boolean(forecast?.is_demo_fallback);
+  const lagLabel = isDemo
+    ? "SYNTHETIC DEMO · NOT LIVE DATA"
+    : horizonSteps > 1
       ? `${rolledLabel} · ${horizonSteps}-${horizonUnit} HORIZON`
       : activeCity
         ? `${isLongLag ? cadenceLabel : periodKind} · ${activeCity.reporting_lag_days}D DATA LAG`
@@ -56,11 +58,13 @@ export function DashboardHeader({
     : "Preparing forecast";
   const tooltip =
     forecast && activeCity
-      ? horizonSteps > 1
-        ? `Forecast for ${periodDisplay} (${horizonSteps}-step recursive roll-forward from published data through ${forecast.data_through_period ?? "latest snapshot"}).`
-        : isLongLag
-          ? `${isMonthly ? "Monthly" : "Weekly"} forecast for ${periodDisplay} — the next ${isMonthly ? "month" : "week"} following ${activeCity.display_name}'s latest published release (data through ${forecast.data_through_period ?? "latest snapshot"}, ${activeCity.reporting_lag_days}-day reporting lag).`
-          : `Next-period forecast for ${forecast.target_period} based on the latest published data through ${forecast.data_through_period ?? "latest snapshot"} (${activeCity.reporting_lag_days}-day reporting lag).`
+      ? isDemo
+        ? `Synthetic placeholder forecast for ${activeCity.display_name}. Switch to Chicago, San Francisco, or Toronto for live trained forecasts.`
+        : horizonSteps > 1
+          ? `Forecast for ${periodDisplay} (${horizonSteps}-step recursive roll-forward from published data through ${forecast.data_through_period ?? "latest snapshot"}).`
+          : isLongLag
+            ? `${isMonthly ? "Monthly" : "Weekly"} forecast for ${periodDisplay} — the next ${isMonthly ? "month" : "week"} following ${activeCity.display_name}'s latest published release (data through ${forecast.data_through_period ?? "latest snapshot"}, ${activeCity.reporting_lag_days}-day reporting lag).`
+            : `Next-period forecast for ${forecast.target_period} based on the latest published data through ${forecast.data_through_period ?? "latest snapshot"} (${activeCity.reporting_lag_days}-day reporting lag).`
       : undefined;
 
   return (
@@ -76,7 +80,9 @@ export function DashboardHeader({
       </div>
 
       <div className="toolbar-context" title={tooltip}>
-        <span className="eyebrow accent-eyebrow">
+        <span
+          className={`eyebrow accent-eyebrow ${isDemo ? "accent-eyebrow--demo" : ""}`}
+        >
           <span /> {lagLabel}
         </span>
         <strong>{periodDisplay}</strong>

@@ -16,29 +16,36 @@ export function EthicsBanner({
 
   return (
     <section
-      className={`ethics-banner ${isUnrest ? "ethics-banner--warning" : ""}`}
+      className={`ethics-banner ${isUnrest || isDemoFallback ? "ethics-banner--warning" : ""} ${isDemoFallback ? "ethics-banner--demo" : ""}`}
       aria-label="Data and forecast information"
     >
       <div className="ethics-banner__header">
         <div className="ethics-icon">
-          <Icon name="shield-check" size={17} />
+          <Icon
+            name={isDemoFallback ? "alert-circle" : "shield-check"}
+            size={17}
+          />
         </div>
 
         <div className="ethics-copy">
           <strong>
-            {isUnrest
-              ? "Regional unrest & political violence trends"
-              : "Area-level reported incident forecast"}
+            {isDemoFallback
+              ? "Synthetic demo preview — real data not yet connected"
+              : isUnrest
+                ? "Regional unrest & political violence trends"
+                : "Area-level reported incident forecast"}
           </strong>
 
           <p>
-            {isUnrest
-              ? "Regional event trends from ACLED, not everyday street crime."
-              : "Forecasts reflect reported incidents, not all incidents."}
+            {isDemoFallback
+              ? "Simulated counts and placeholder points only. Select Chicago, San Francisco, or Toronto for live trained forecasts."
+              : isUnrest
+                ? "Regional event trends from ACLED, not everyday street crime."
+                : "Forecasts reflect reported incidents, not all incidents."}
           </p>
         </div>
 
-        {isDemoFallback && <span className="demo-label">DEMO DATA</span>}
+        {isDemoFallback && <span className="demo-label">SYNTHETIC DEMO</span>}
       </div>
 
       <details className="ethics-details">
